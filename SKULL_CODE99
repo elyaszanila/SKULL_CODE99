@@ -1,0 +1,605 @@
+Pcall(function()
+    if not game.Workspace:FindFirstChild("PFA") then
+        local part = Instance.new("Part")
+        part.Name = "PFA"
+        part.Parent = game.Workspace
+        part.CFrame = CFrame.new(3, 880, 135)
+        part.Size = Vector3.new(100, 1, 100)
+        part.CanCollide = true
+        part.Transparency = 0.8
+        part.Anchored = true
+    end
+    if game.Workspace:FindFirstChild("Products") then
+        game.Workspace.Products:Destroy()
+    end
+end)
+
+function TPCFrame(Player_CFrame)
+    local plr = game:GetService("Players").LocalPlayer
+    if plr and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
+        plr.Character.HumanoidRootPart.CFrame = Player_CFrame
+    end
+end
+
+local RebirthLoopRunning = false
+function R()
+    if RebirthLoopRunning then return end
+    RebirthLoopRunning = true
+    task.spawn(function()
+        while getgenv().R do
+            pcall(function()
+                local args = {[1] = true}
+                game:GetService("ReplicatedStorage").Events.Rebirth:FireServer(unpack(args))
+            end)
+            task.wait()
+        end
+        RebirthLoopRunning = false
+    end)
+end
+
+local PunchLoopRunning = false
+getgenv().AutoPunch = false
+
+local function EquipPunchTool()
+    local plr = game:GetService("Players").LocalPlayer
+    local char = plr and plr.Character
+    local backpack = plr and plr:FindFirstChild("Backpack")
+    if not char then return nil end
+
+    for _, item in ipairs(char:GetChildren()) do
+        if item:IsA("Tool") and item:FindFirstChild("Punch") and item.Punch:FindFirstChild("RemoteEvent") then
+            return item
+        end
+    end
+
+    if backpack then
+        for _, item in ipairs(backpack:GetChildren()) do
+            if item:IsA("Tool") and item:FindFirstChild("Punch") and item.Punch:FindFirstChild("RemoteEvent") then
+                item.Parent = char
+                return item
+            end
+        end
+    end
+    return nil
+end
+
+local function StartAutoPunch()
+    if PunchLoopRunning then return end
+    PunchLoopRunning = true
+    task.spawn(function()
+        while getgenv().AutoPunch do
+            local tool = EquipPunchTool()
+            if tool and tool:FindFirstChild("Punch") and tool.Punch:FindFirstChild("RemoteEvent") then
+                pcall(function()
+                    tool.Punch.RemoteEvent:FireServer()
+                end)
+            end
+            task.wait()
+        end
+        PunchLoopRunning = false
+    end)
+end
+
+local KingSpawnRunning = false
+getgenv().KingSpawn = false
+local KingCFrame = nil
+
+local function GetCurrentGroundCFrame()
+    local plr = game:GetService("Players").LocalPlayer
+    local char = plr and plr.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    if not root then return nil end
+
+    local rayParams = RaycastParams.new()
+    rayParams.FilterDescendantsInstances = {char}
+    rayParams.FilterType = Enum.RaycastFilterType.Exclude
+
+    local result = workspace:Raycast(root.Position, Vector3.new(0, -15, 0), rayParams)
+    if result then
+        local _, yRot, _ = root.CFrame:ToEulerAnglesYXZ()
+        local groundY = result.Position.Y + 3
+        return CFrame.new(root.Position.X, groundY, root.Position.Z) * CFrame.Angles(0, yRot, 0)
+    end
+    return root.CFrame
+end
+
+local function StartKingSpawn()
+    if KingSpawnRunning then return end
+    KingCFrame = GetCurrentGroundCFrame()
+    if not KingCFrame then return end
+
+    KingSpawnRunning = true
+    TPCFrame(KingCFrame)
+    task.spawn(function()
+        while getgenv().KingSpawn and KingCFrame do
+            TPCFrame(KingCFrame)
+            task.wait(0.25)
+        end
+        KingSpawnRunning = false
+    end)
+end
+
+game:GetService("Players").LocalPlayer.CharacterAdded:Connect(function()
+    if getgenv().KingSpawn and KingCFrame then
+        task.wait(0.25)
+        TPCFrame(KingCFrame)
+    end
+end)
+
+local uiParent = nil
+pcall(function()
+    if gethui then
+        uiParent = gethui()
+    end
+end)
+if not uiParent then
+    pcall(function()
+        uiParent = game:GetService("CoreGui")
+    end)
+end
+if not uiParent then
+    uiParent = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
+end
+
+if uiParent:FindFirstChild("DarkCode99UI") then
+    uiParent.DarkCode99UI:Destroy()
+end
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "DarkCode99UI"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.Parent = uiParent
+
+--// زر الأرنب الثابت في مكانه بالصورة
+local RabbitToggleBtn = Instance.new("ImageButton")
+RabbitToggleBtn.Name = "RabbitToggleBtn"
+RabbitToggleBtn.Parent = ScreenGui
+RabbitToggleBtn.Size = UDim2.new(0, 56, 0, 56)
+RabbitToggleBtn.Position = UDim2.new(0.84, 0, 0.19, 0)
+RabbitToggleBtn.BackgroundColor3 = Color3.fromRGB(12, 12, 14)
+RabbitToggleBtn.BorderSizePixel = 0
+RabbitToggleBtn.Active = true
+RabbitToggleBtn.Draggable = false
+RabbitToggleBtn.Image = "rbxassetid://115147218676753"
+RabbitToggleBtn.ScaleType = Enum.ScaleType.Crop
+RabbitToggleBtn.Visible = false
+
+pcall(function()
+    local objects = game:GetObjects("rbxassetid://115147218676753")
+    if objects and objects[1] then
+        if objects[1]:IsA("Decal") and objects[1].Texture ~= "" then
+            RabbitToggleBtn.Image = objects[1].Texture
+        elseif objects[1]:IsA("ImageLabel") or objects[1]:IsA("ImageButton") then
+            if objects[1].Image ~= "" then
+                RabbitToggleBtn.Image = objects[1].Image
+            end
+        end
+    end
+end)
+
+local RabbitCorner = Instance.new("UICorner")
+RabbitCorner.CornerRadius = UDim.new(1, 0)
+RabbitCorner.Parent = RabbitToggleBtn
+
+local RabbitStroke = Instance.new("UIStroke")
+RabbitStroke.Color = Color3.fromRGB(185, 24, 34)
+RabbitStroke.Thickness = 2
+RabbitStroke.Parent = RabbitToggleBtn
+
+local RabbitTag = Instance.new("TextLabel")
+RabbitTag.Parent = RabbitToggleBtn
+RabbitTag.Size = UDim2.new(1, 4, 0, 17)
+RabbitTag.Position = UDim2.new(0.5, 0, 1, -13)
+RabbitTag.AnchorPoint = Vector2.new(0.5, 0)
+RabbitTag.BackgroundColor3 = Color3.fromRGB(145, 16, 24)
+RabbitTag.BackgroundTransparency = 0.05
+RabbitTag.Text = "DC99"
+RabbitTag.TextColor3 = Color3.fromRGB(245, 245, 248)
+RabbitTag.TextSize = 10
+RabbitTag.Font = Enum.Font.GothamBlack
+RabbitTag.BorderSizePixel = 0
+
+local RabbitTagCorner = Instance.new("UICorner")
+RabbitTagCorner.CornerRadius = UDim.new(0, 6)
+RabbitTagCorner.Parent = RabbitTag
+
+--// واجهة احترافية داكنة وحادة على الشمال
+local MainFrame = Instance.new("Frame")
+MainFrame.Name = "MainFrame"
+MainFrame.Parent = ScreenGui
+MainFrame.Size = UDim2.new(0, 266, 0, 278)
+MainFrame.Position = UDim2.new(0.03, 0, 0.16, 0)
+MainFrame.BackgroundColor3 = Color3.fromRGB(10, 10, 12)
+MainFrame.BorderSizePixel = 0
+MainFrame.Active = true
+MainFrame.Draggable = false
+MainFrame.Visible = false
+
+local MainGradient = Instance.new("UIGradient")
+MainGradient.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(18, 11, 13)),
+    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(10, 10, 12)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(8, 8, 10))
+})
+MainGradient.Rotation = 90
+MainGradient.Parent = MainFrame
+
+local Corner = Instance.new("UICorner")
+Corner.CornerRadius = UDim.new(0, 8)
+Corner.Parent = MainFrame
+
+local Stroke = Instance.new("UIStroke")
+Stroke.Color = Color3.fromRGB(155, 20, 28)
+Stroke.Thickness = 1.6
+Stroke.Parent = MainFrame
+
+local TopBar = Instance.new("Frame")
+TopBar.Name = "TopBar"
+TopBar.Parent = MainFrame
+TopBar.Size = UDim2.new(1, 0, 0, 44)
+TopBar.BackgroundColor3 = Color3.fromRGB(15, 15, 18)
+TopBar.BorderSizePixel = 0
+
+local TopCorner = Instance.new("UICorner")
+TopCorner.CornerRadius = UDim.new(0, 8)
+TopCorner.Parent = TopBar
+
+local BadgeDot = Instance.new("Frame")
+BadgeDot.Parent = TopBar
+BadgeDot.Size = UDim2.new(0, 4, 0, 18)
+BadgeDot.Position = UDim2.new(0, 12, 0.5, 0)
+BadgeDot.AnchorPoint = Vector2.new(0, 0.5)
+BadgeDot.BackgroundColor3 = Color3.fromRGB(215, 32, 44)
+BadgeDot.BorderSizePixel = 0
+
+local BadgeDotCorner = Instance.new("UICorner")
+BadgeDotCorner.CornerRadius = UDim.new(0, 2)
+BadgeDotCorner.Parent = BadgeDot
+
+local Title = Instance.new("TextLabel")
+Title.Parent = TopBar
+Title.Size = UDim2.new(1, -64, 0, 18)
+Title.Position = UDim2.new(0, 22, 0, 7)
+Title.BackgroundTransparency = 1
+Title.Text = "DARK_CODE99"
+Title.TextColor3 = Color3.fromRGB(242, 242, 245)
+Title.TextSize = 15
+Title.Font = Enum.Font.GothamBlack
+Title.TextXAlignment = Enum.TextXAlignment.Left
+
+local Subtitle = Instance.new("TextLabel")
+Subtitle.Parent = TopBar
+Subtitle.Size = UDim2.new(1, -64, 0, 13)
+Subtitle.Position = UDim2.new(0, 22, 0, 24)
+Subtitle.BackgroundTransparency = 1
+Subtitle.Text = "TACTICAL CONTROL"
+Subtitle.TextColor3 = Color3.fromRGB(185, 38, 48)
+Subtitle.TextSize = 9
+Subtitle.Font = Enum.Font.GothamBold
+Subtitle.TextXAlignment = Enum.TextXAlignment.Left
+
+local CloseBtn = Instance.new("TextButton")
+CloseBtn.Parent = TopBar
+CloseBtn.Size = UDim2.new(0, 28, 0, 28)
+CloseBtn.Position = UDim2.new(1, -36, 0.5, 0)
+CloseBtn.AnchorPoint = Vector2.new(0, 0.5)
+CloseBtn.BackgroundColor3 = Color3.fromRGB(24, 24, 28)
+CloseBtn.Text = "X"
+CloseBtn.TextColor3 = Color3.fromRGB(210, 210, 215)
+CloseBtn.TextSize = 13
+CloseBtn.Font = Enum.Font.GothamBold
+CloseBtn.BorderSizePixel = 0
+
+local CloseCorner = Instance.new("UICorner")
+CloseCorner.CornerRadius = UDim.new(0, 6)
+CloseCorner.Parent = CloseBtn
+
+local CloseStroke = Instance.new("UIStroke")
+CloseStroke.Color = Color3.fromRGB(90, 20, 26)
+CloseStroke.Thickness = 1
+CloseStroke.Parent = CloseBtn
+
+local AccentLine = Instance.new("Frame")
+AccentLine.Parent = MainFrame
+AccentLine.Size = UDim2.new(1, -24, 0, 1)
+AccentLine.Position = UDim2.new(0.5, 0, 0, 44)
+AccentLine.AnchorPoint = Vector2.new(0.5, 0)
+AccentLine.BackgroundColor3 = Color3.fromRGB(120, 20, 28)
+AccentLine.BorderSizePixel = 0
+
+local function CreateProRow(yPos, titleText)
+    local btn = Instance.new("TextButton")
+    btn.Parent = MainFrame
+    btn.Size = UDim2.new(1, -28, 0, 46)
+    btn.Position = UDim2.new(0.5, 0, 0, yPos)
+    btn.AnchorPoint = Vector2.new(0.5, 0)
+    btn.BackgroundColor3 = Color3.fromRGB(16, 16, 19)
+    btn.Text = ""
+    btn.AutoButtonColor = false
+    btn.BorderSizePixel = 0
+
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 7)
+    corner.Parent = btn
+
+    local stroke = Instance.new("UIStroke")
+    stroke.Color = Color3.fromRGB(48, 48, 56)
+    stroke.Thickness = 1.2
+    stroke.Parent = btn
+
+    local nameLbl = Instance.new("TextLabel")
+    nameLbl.Parent = btn
+    nameLbl.Size = UDim2.new(0.65, -12, 1, 0)
+    nameLbl.Position = UDim2.new(0, 12, 0, 0)
+    nameLbl.BackgroundTransparency = 1
+    nameLbl.Text = titleText
+    nameLbl.TextColor3 = Color3.fromRGB(225, 225, 230)
+    nameLbl.TextSize = 13
+    nameLbl.Font = Enum.Font.GothamBold
+    nameLbl.TextXAlignment = Enum.TextXAlignment.Left
+
+    local pill = Instance.new("Frame")
+    pill.Parent = btn
+    pill.Size = UDim2.new(0, 52, 0, 24)
+    pill.Position = UDim2.new(1, -10, 0.5, 0)
+    pill.AnchorPoint = Vector2.new(1, 0.5)
+    pill.BackgroundColor3 = Color3.fromRGB(26, 26, 30)
+    pill.BorderSizePixel = 0
+
+    local pillCorner = Instance.new("UICorner")
+    pillCorner.CornerRadius = UDim.new(0, 5)
+    pillCorner.Parent = pill
+
+    local pillStroke = Instance.new("UIStroke")
+    pillStroke.Color = Color3.fromRGB(70, 70, 78)
+    pillStroke.Thickness = 1
+    pillStroke.Parent = pill
+
+    local stateLbl = Instance.new("TextLabel")
+    stateLbl.Parent = pill
+    stateLbl.Size = UDim2.new(1, 0, 1, 0)
+    stateLbl.BackgroundTransparency = 1
+    stateLbl.Text = "OFF"
+    stateLbl.TextColor3 = Color3.fromRGB(150, 150, 158)
+    stateLbl.TextSize = 11
+    stateLbl.Font = Enum.Font.GothamBlack
+
+    return btn, stroke, nameLbl, pill, pillStroke, stateLbl
+end
+
+local ToggleBtn, ToggleStroke, ToggleName, TogglePill, TogglePillStroke, ToggleState = CreateProRow(56, "Auto Rebirth")
+local PunchBtn, PunchStroke, PunchName, PunchPill, PunchPillStroke, PunchState = CreateProRow(110, "Auto Punch")
+local KingBtn, KingStroke, KingName, KingPill, KingPillStroke, KingState = CreateProRow(164, "King Spawn")
+
+local FooterLine = Instance.new("Frame")
+FooterLine.Parent = MainFrame
+FooterLine.Size = UDim2.new(1, -28, 0, 1)
+FooterLine.Position = UDim2.new(0.5, 0, 1, -34)
+FooterLine.AnchorPoint = Vector2.new(0.5, 0)
+FooterLine.BackgroundColor3 = Color3.fromRGB(36, 36, 42)
+FooterLine.BorderSizePixel = 0
+
+local DevLabel = Instance.new("TextLabel")
+DevLabel.Parent = MainFrame
+DevLabel.Size = UDim2.new(1, -28, 0, 24)
+DevLabel.Position = UDim2.new(0.5, 0, 1, -6)
+DevLabel.AnchorPoint = Vector2.new(0.5, 1)
+DevLabel.BackgroundTransparency = 1
+DevLabel.Text = "DEV : DARK_CODE99"
+DevLabel.TextColor3 = Color3.fromRGB(175, 42, 52)
+DevLabel.TextSize = 11
+DevLabel.Font = Enum.Font.GothamBold
+
+getgenv().R = false
+getgenv().AutoPunch = false
+getgenv().KingSpawn = false
+
+local function ApplyRowState(active, btnStroke, nameLbl, pill, pillStroke, stateLbl)
+    if active then
+        btnStroke.Color = Color3.fromRGB(205, 30, 42)
+        nameLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+        pill.BackgroundColor3 = Color3.fromRGB(175, 22, 32)
+        pillStroke.Color = Color3.fromRGB(235, 65, 75)
+        stateLbl.Text = "ON"
+        stateLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+    else
+        btnStroke.Color = Color3.fromRGB(48, 48, 56)
+        nameLbl.TextColor3 = Color3.fromRGB(215, 215, 222)
+        pill.BackgroundColor3 = Color3.fromRGB(24, 24, 28)
+        pillStroke.Color = Color3.fromRGB(70, 70, 78)
+        stateLbl.Text = "OFF"
+        stateLbl.TextColor3 = Color3.fromRGB(150, 150, 158)
+    end
+end
+
+local function RefreshRebirthButton()
+    ApplyRowState(getgenv().R, ToggleStroke, ToggleName, TogglePill, TogglePillStroke, ToggleState)
+end
+
+local function RefreshPunchButton()
+    ApplyRowState(getgenv().AutoPunch, PunchStroke, PunchName, PunchPill, PunchPillStroke, PunchState)
+end
+
+local function RefreshKingButton()
+    ApplyRowState(getgenv().KingSpawn, KingStroke, KingName, KingPill, KingPillStroke, KingState)
+end
+
+RefreshRebirthButton()
+RefreshPunchButton()
+RefreshKingButton()
+
+ToggleBtn.MouseButton1Click:Connect(function()
+    getgenv().R = not getgenv().R
+    if getgenv().R then
+        R()
+    end
+    RefreshRebirthButton()
+end)
+
+PunchBtn.MouseButton1Click:Connect(function()
+    getgenv().AutoPunch = not getgenv().AutoPunch
+    if getgenv().AutoPunch then
+        StartAutoPunch()
+    end
+    RefreshPunchButton()
+end)
+
+KingBtn.MouseButton1Click:Connect(function()
+    getgenv().KingSpawn = not getgenv().KingSpawn
+    if getgenv().KingSpawn then
+        StartKingSpawn()
+    end
+    RefreshKingButton()
+end)
+
+RabbitToggleBtn.MouseButton1Click:Connect(function()
+    MainFrame.Visible = not MainFrame.Visible
+end)
+
+CloseBtn.MouseButton1Click:Connect(function()
+    ScreenGui:Destroy()
+end)
+
+--// نص DARK_CODE99 الحر بدون مربع مع تشويش وقلتش وفلاش ووميض لمدة 5 ثوانٍ
+local IntroHolder = Instance.new("Frame")
+IntroHolder.Name = "IntroHolder"
+IntroHolder.Parent = ScreenGui
+IntroHolder.Size = UDim2.new(0, 340, 0, 90)
+IntroHolder.Position = UDim2.new(0.5, 0, 0.5, 0)
+IntroHolder.AnchorPoint = Vector2.new(0.5, 0.5)
+IntroHolder.BackgroundTransparency = 1
+IntroHolder.BorderSizePixel = 0
+IntroHolder.ZIndex = 20
+
+local FlashOverlay = Instance.new("Frame")
+FlashOverlay.Name = "FlashOverlay"
+FlashOverlay.Parent = ScreenGui
+FlashOverlay.Size = UDim2.new(1, 0, 1, 0)
+FlashOverlay.Position = UDim2.new(0, 0, 0, 0)
+FlashOverlay.BackgroundColor3 = Color3.fromRGB(255, 45, 60)
+FlashOverlay.BackgroundTransparency = 1
+FlashOverlay.BorderSizePixel = 0
+FlashOverlay.ZIndex = 19
+
+local GlitchRed = Instance.new("TextLabel")
+GlitchRed.Parent = IntroHolder
+GlitchRed.Size = UDim2.new(1, 0, 1, 0)
+GlitchRed.Position = UDim2.new(0.5, -3, 0.5, 0)
+GlitchRed.AnchorPoint = Vector2.new(0.5, 0.5)
+GlitchRed.BackgroundTransparency = 1
+GlitchRed.Text = "DARK_CODE99"
+GlitchRed.TextColor3 = Color3.fromRGB(255, 25, 45)
+GlitchRed.TextTransparency = 0.25
+GlitchRed.TextSize = 32
+GlitchRed.Font = Enum.Font.GothamBlack
+GlitchRed.ZIndex = 21
+
+local GlitchBright = Instance.new("TextLabel")
+GlitchBright.Parent = IntroHolder
+GlitchBright.Size = UDim2.new(1, 0, 1, 0)
+GlitchBright.Position = UDim2.new(0.5, 3, 0.5, 0)
+GlitchBright.AnchorPoint = Vector2.new(0.5, 0.5)
+GlitchBright.BackgroundTransparency = 1
+GlitchBright.Text = "DARK_CODE99"
+GlitchBright.TextColor3 = Color3.fromRGB(255, 150, 160)
+GlitchBright.TextTransparency = 0.35
+GlitchBright.TextSize = 32
+GlitchBright.Font = Enum.Font.GothamBlack
+GlitchBright.ZIndex = 21
+
+local MainIntroText = Instance.new("TextLabel")
+MainIntroText.Parent = IntroHolder
+MainIntroText.Size = UDim2.new(1, 0, 1, 0)
+MainIntroText.Position = UDim2.new(0.5, 0, 0.5, 0)
+MainIntroText.AnchorPoint = Vector2.new(0.5, 0.5)
+MainIntroText.BackgroundTransparency = 1
+MainIntroText.Text = "DARK_CODE99"
+MainIntroText.TextColor3 = Color3.fromRGB(255, 255, 255)
+MainIntroText.TextSize = 32
+MainIntroText.Font = Enum.Font.GothamBlack
+MainIntroText.ZIndex = 22
+
+local TextStroke = Instance.new("UIStroke")
+TextStroke.Color = Color3.fromRGB(220, 20, 35)
+TextStroke.Thickness = 2
+TextStroke.Parent = MainIntroText
+
+local ScanSlash = Instance.new("Frame")
+ScanSlash.Parent = IntroHolder
+ScanSlash.Size = UDim2.new(0.85, 0, 0, 2)
+ScanSlash.Position = UDim2.new(0.5, 0, 0.5, 0)
+ScanSlash.AnchorPoint = Vector2.new(0.5, 0.5)
+ScanSlash.BackgroundColor3 = Color3.fromRGB(255, 65, 80)
+ScanSlash.BackgroundTransparency = 0.2
+ScanSlash.BorderSizePixel = 0
+ScanSlash.ZIndex = 23
+
+task.spawn(function()
+    local glitchVariants = {
+        "DARK_CODE99",
+        "D4RK_C0D399",
+        "DARK_CODE99",
+        "DARK//CODE_99",
+        "DARK_CODE99"
+    }
+
+    local elapsed = 0
+    while elapsed < 4.5 do
+        if not IntroHolder.Parent then return end
+        local dx = math.random(-10, 10)
+        local dy = math.random(-4, 4)
+
+        MainIntroText.Position = UDim2.new(0.5, dx, 0.5, dy)
+        GlitchRed.Position = UDim2.new(0.5, -dx - 3, 0.5, -dy)
+        GlitchBright.Position = UDim2.new(0.5, dx + 4, 0.5, dy)
+
+        MainIntroText.Text = glitchVariants[math.random(1, #glitchVariants)]
+        GlitchRed.Text = MainIntroText.Text
+        GlitchBright.Text = MainIntroText.Text
+
+        ScanSlash.Position = UDim2.new(0.5, math.random(-14, 14), math.random(20, 80) / 100, 0)
+        ScanSlash.BackgroundTransparency = math.random() > 0.45 and 0.15 or 0.85
+
+        local isFlashTick = (math.random() > 0.72)
+        if isFlashTick then
+            FlashOverlay.BackgroundTransparency = 0.88
+            MainIntroText.TextColor3 = Color3.fromRGB(255, 110, 120)
+            TextStroke.Color = Color3.fromRGB(255, 255, 255)
+        else
+            FlashOverlay.BackgroundTransparency = 1
+            MainIntroText.TextColor3 = Color3.fromRGB(255, 255, 255)
+            TextStroke.Color = Color3.fromRGB(220, 20, 35)
+        end
+
+        task.wait(0.06)
+        elapsed += 0.06
+    end
+
+    --// وميض وفلاش نهائي قبل الفتح (إجمالي ~5 ثوانٍ)
+    MainIntroText.Text = "DARK_CODE99"
+    GlitchRed.Text = "DARK_CODE99"
+    GlitchBright.Text = "DARK_CODE99"
+    MainIntroText.Position = UDim2.new(0.5, 0, 0.5, 0)
+    GlitchRed.Position = UDim2.new(0.5, -2, 0.5, 0)
+    GlitchBright.Position = UDim2.new(0.5, 2, 0.5, 0)
+    ScanSlash.Visible = false
+
+    FlashOverlay.BackgroundTransparency = 0.78
+    MainIntroText.TextColor3 = Color3.fromRGB(255, 80, 95)
+    TextStroke.Color = Color3.fromRGB(255, 255, 255)
+    task.wait(0.25)
+
+    FlashOverlay.BackgroundTransparency = 1
+    MainIntroText.TextColor3 = Color3.fromRGB(255, 255, 255)
+    TextStroke.Color = Color3.fromRGB(220, 20, 35)
+    task.wait(0.25)
+
+    if IntroHolder.Parent then
+        IntroHolder:Destroy()
+    end
+    if FlashOverlay.Parent then
+        FlashOverlay:Destroy()
+    end
+    MainFrame.Visible = true
+    RabbitToggleBtn.Visible = true
+end)
