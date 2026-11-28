@@ -1,4 +1,3 @@
-Lua
 pcall(function()
     if not game.Workspace:FindFirstChild("PFA") then
         local part = Instance.new("Part")
