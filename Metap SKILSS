@@ -1,0 +1,531 @@
+local InsertedObjects = Instance.new("ScreenGui")
+local ImageButton = Instance.new("ImageButton")
+local ImageLabel = Instance.new("Frame")
+local CloseButton = Instance.new("TextButton")
+local Button2 = Instance.new("TextButton")
+local BtnText = Instance.new("TextLabel")
+local ImageLabel_2 = Instance.new("ImageLabel")
+
+--Properties:
+
+InsertedObjects.Name = "InsertedObjects"
+InsertedObjects.Parent = game.CoreGui
+InsertedObjects.ResetOnSpawn = false
+
+ImageButton.Name = "RabbitToggleBtn"
+ImageButton.Parent = InsertedObjects
+ImageButton.BackgroundColor3 = Color3.fromRGB(14, 10, 12)
+ImageButton.BackgroundTransparency = 0
+ImageButton.BorderSizePixel = 0
+ImageButton.Position = UDim2.new(0.84, 0, 0.19, 0)
+ImageButton.Size = UDim2.new(0, 58, 0, 58)
+ImageButton.Image = "rbxassetid://115147218676753"
+ImageButton.ImageColor3 = Color3.fromRGB(255, 195, 200)
+ImageButton.ScaleType = Enum.ScaleType.Crop
+ImageButton.ZIndex = 10
+
+pcall(function()
+    local objects = game:GetObjects("rbxassetid://115147218676753")
+    if objects and objects[1] then
+        if objects[1]:IsA("Decal") and objects[1].Texture ~= "" then
+            ImageButton.Image = objects[1].Texture
+        elseif objects[1]:IsA("ImageLabel") or objects[1]:IsA("ImageButton") then
+            if objects[1].Image ~= "" then
+                ImageButton.Image = objects[1].Image
+            end
+        end
+    end
+end)
+
+local RabbitCorner = Instance.new("UICorner")
+RabbitCorner.CornerRadius = UDim.new(1, 0)
+RabbitCorner.Parent = ImageButton
+
+local RabbitStroke = Instance.new("UIStroke")
+RabbitStroke.Color = Color3.fromRGB(215, 28, 42)
+RabbitStroke.Thickness = 2.2
+RabbitStroke.Parent = ImageButton
+
+local RabbitRedTint = Instance.new("Frame")
+RabbitRedTint.Name = "RedTint"
+RabbitRedTint.Parent = ImageButton
+RabbitRedTint.Size = UDim2.new(1, 0, 1, 0)
+RabbitRedTint.BackgroundColor3 = Color3.fromRGB(220, 20, 35)
+RabbitRedTint.BackgroundTransparency = 0.72
+RabbitRedTint.BorderSizePixel = 0
+RabbitRedTint.ZIndex = 11
+
+local RabbitTintCorner = Instance.new("UICorner")
+RabbitTintCorner.CornerRadius = UDim.new(1, 0)
+RabbitTintCorner.Parent = RabbitRedTint
+
+local RabbitTag = Instance.new("TextLabel")
+RabbitTag.Parent = ImageButton
+RabbitTag.Size = UDim2.new(1, 4, 0, 17)
+RabbitTag.Position = UDim2.new(0.5, 0, 1, -13)
+RabbitTag.AnchorPoint = Vector2.new(0.5, 0)
+RabbitTag.BackgroundColor3 = Color3.fromRGB(165, 18, 28)
+RabbitTag.BackgroundTransparency = 0.05
+RabbitTag.Text = "DC99"
+RabbitTag.TextColor3 = Color3.fromRGB(255, 245, 247)
+RabbitTag.TextSize = 10
+RabbitTag.Font = Enum.Font.GothamBlack
+RabbitTag.BorderSizePixel = 0
+RabbitTag.ZIndex = 12
+
+local RabbitTagCorner = Instance.new("UICorner")
+RabbitTagCorner.CornerRadius = UDim.new(0, 6)
+RabbitTagCorner.Parent = RabbitTag
+
+ImageLabel.Name = "MainFrame"
+ImageLabel.Parent = InsertedObjects
+ImageLabel.BackgroundColor3 = Color3.fromRGB(10, 10, 12)
+ImageLabel.BackgroundTransparency = 0
+ImageLabel.BorderSizePixel = 0
+ImageLabel.Position = UDim2.new(0.03, 0, 0.16, 0)
+ImageLabel.Size = UDim2.new(0, 276, 0, 166)
+ImageLabel.Active = true
+ImageLabel.Visible = false
+ImageLabel.ZIndex = 2
+
+local MainGradient = Instance.new("UIGradient")
+MainGradient.Color = ColorSequence.new{
+    ColorSequenceKeypoint.new(0.00, Color3.fromRGB(22, 11, 14)),
+    ColorSequenceKeypoint.new(0.50, Color3.fromRGB(10, 10, 12)),
+    ColorSequenceKeypoint.new(1.00, Color3.fromRGB(8, 8, 10))
+}
+MainGradient.Rotation = 90
+MainGradient.Parent = ImageLabel
+
+local MainCorner = Instance.new("UICorner")
+MainCorner.CornerRadius = UDim.new(0, 8)
+MainCorner.Parent = ImageLabel
+
+local MainStroke = Instance.new("UIStroke")
+MainStroke.Color = Color3.fromRGB(175, 22, 32)
+MainStroke.Thickness = 1.6
+MainStroke.Parent = ImageLabel
+
+local TopBar = Instance.new("Frame")
+TopBar.Name = "TopBar"
+TopBar.Parent = ImageLabel
+TopBar.Size = UDim2.new(1, 0, 0, 42)
+TopBar.BackgroundColor3 = Color3.fromRGB(16, 12, 14)
+TopBar.BorderSizePixel = 0
+TopBar.ZIndex = 3
+
+local TopCorner = Instance.new("UICorner")
+TopCorner.CornerRadius = UDim.new(0, 8)
+TopCorner.Parent = TopBar
+
+local BadgeDot = Instance.new("Frame")
+BadgeDot.Parent = TopBar
+BadgeDot.Size = UDim2.new(0, 4, 0, 18)
+BadgeDot.Position = UDim2.new(0, 12, 0.5, 0)
+BadgeDot.AnchorPoint = Vector2.new(0, 0.5)
+BadgeDot.BackgroundColor3 = Color3.fromRGB(225, 34, 46)
+BadgeDot.BorderSizePixel = 0
+BadgeDot.ZIndex = 4
+
+local BadgeCorner = Instance.new("UICorner")
+BadgeCorner.CornerRadius = UDim.new(0, 2)
+BadgeCorner.Parent = BadgeDot
+
+local TitleLabel = Instance.new("TextLabel")
+TitleLabel.Parent = TopBar
+TitleLabel.Size = UDim2.new(1, -66, 0, 18)
+TitleLabel.Position = UDim2.new(0, 22, 0, 6)
+TitleLabel.BackgroundTransparency = 1
+TitleLabel.Text = "DARK_CODE99"
+TitleLabel.TextColor3 = Color3.fromRGB(245, 242, 244)
+TitleLabel.TextSize = 15
+TitleLabel.Font = Enum.Font.GothamBlack
+TitleLabel.TextXAlignment = Enum.TextXAlignment.Left
+TitleLabel.ZIndex = 4
+
+local SubTitleLabel = Instance.new("TextLabel")
+SubTitleLabel.Parent = TopBar
+SubTitleLabel.Size = UDim2.new(1, -66, 0, 13)
+SubTitleLabel.Position = UDim2.new(0, 22, 0, 23)
+SubTitleLabel.BackgroundTransparency = 1
+SubTitleLabel.Text = "TACTICAL SPAM CONTROL"
+SubTitleLabel.TextColor3 = Color3.fromRGB(195, 38, 50)
+SubTitleLabel.TextSize = 9
+SubTitleLabel.Font = Enum.Font.GothamBold
+SubTitleLabel.TextXAlignment = Enum.TextXAlignment.Left
+SubTitleLabel.ZIndex = 4
+
+CloseButton.Name = "CloseButton"
+CloseButton.Parent = TopBar
+CloseButton.Size = UDim2.new(0, 28, 0, 28)
+CloseButton.Position = UDim2.new(1, -36, 0.5, 0)
+CloseButton.AnchorPoint = Vector2.new(0, 0.5)
+CloseButton.BackgroundColor3 = Color3.fromRGB(26, 12, 16)
+CloseButton.Text = "X"
+CloseButton.TextColor3 = Color3.fromRGB(235, 225, 228)
+CloseButton.TextSize = 13
+CloseButton.Font = Enum.Font.GothamBold
+CloseButton.BorderSizePixel = 0
+CloseButton.ZIndex = 5
+
+local CloseCorner = Instance.new("UICorner")
+CloseCorner.CornerRadius = UDim.new(0, 6)
+CloseCorner.Parent = CloseButton
+
+local CloseStroke = Instance.new("UIStroke")
+CloseStroke.Color = Color3.fromRGB(145, 22, 32)
+CloseStroke.Thickness = 1.1
+CloseStroke.Parent = CloseButton
+
+local AccentLine = Instance.new("Frame")
+AccentLine.Parent = ImageLabel
+AccentLine.Size = UDim2.new(1, -24, 0, 1)
+AccentLine.Position = UDim2.new(0.5, 0, 0, 42)
+AccentLine.AnchorPoint = Vector2.new(0.5, 0)
+AccentLine.BackgroundColor3 = Color3.fromRGB(145, 22, 32)
+AccentLine.BorderSizePixel = 0
+AccentLine.ZIndex = 3
+
+Button2.Name = "Button 2"
+Button2.Parent = ImageLabel
+Button2.AnchorPoint = Vector2.new(0.5, 0)
+Button2.BackgroundColor3 = Color3.fromRGB(22, 12, 16)
+Button2.BackgroundTransparency = 0
+Button2.BorderSizePixel = 0
+Button2.Position = UDim2.new(0.5, 0, 0, 56)
+Button2.Size = UDim2.new(1, -28, 0, 54)
+Button2.Text = ""
+Button2.AutoButtonColor = false
+Button2.ZIndex = 4
+
+local Button2Corner = Instance.new("UICorner")
+Button2Corner.CornerRadius = UDim.new(0, 7)
+Button2Corner.Parent = Button2
+
+local Button2Stroke = Instance.new("UIStroke")
+Button2Stroke.Color = Color3.fromRGB(185, 24, 34)
+Button2Stroke.Thickness = 1.4
+Button2Stroke.Parent = Button2
+
+BtnText.Name = "BtnText"
+BtnText.Parent = Button2
+BtnText.AnchorPoint = Vector2.new(0.5, 0.5)
+BtnText.BackgroundTransparency = 1.000
+BtnText.BorderSizePixel = 0
+BtnText.Position = UDim2.new(0.5, 0, 0.5, 0)
+BtnText.Size = UDim2.new(1, -20, 0, 26)
+BtnText.Font = Enum.Font.GothamBlack
+BtnText.Text = "SKILLS 💀"
+BtnText.TextColor3 = Color3.fromRGB(252, 246, 248)
+BtnText.TextSize = 16
+BtnText.TextXAlignment = Enum.TextXAlignment.Center
+BtnText.ZIndex = 5
+
+local FooterLine = Instance.new("Frame")
+FooterLine.Parent = ImageLabel
+FooterLine.Size = UDim2.new(1, -28, 0, 1)
+FooterLine.Position = UDim2.new(0.5, 0, 1, -32)
+FooterLine.AnchorPoint = Vector2.new(0.5, 0)
+FooterLine.BackgroundColor3 = Color3.fromRGB(65, 16, 22)
+FooterLine.BorderSizePixel = 0
+FooterLine.ZIndex = 3
+
+local DevLabel = Instance.new("TextLabel")
+DevLabel.Parent = ImageLabel
+DevLabel.Size = UDim2.new(1, -28, 0, 22)
+DevLabel.Position = UDim2.new(0.5, 0, 1, -5)
+DevLabel.AnchorPoint = Vector2.new(0.5, 1)
+DevLabel.BackgroundTransparency = 1
+DevLabel.Text = "DEV : DARK_CODE99"
+DevLabel.TextColor3 = Color3.fromRGB(195, 42, 54)
+DevLabel.TextSize = 11
+DevLabel.Font = Enum.Font.GothamBold
+DevLabel.ZIndex = 4
+
+ImageLabel_2.Parent = InsertedObjects
+ImageLabel_2.BackgroundColor3 = Color3.fromRGB(12, 8, 10)
+ImageLabel_2.BackgroundTransparency = 1.000
+ImageLabel_2.Size = UDim2.new(0, 1367, 0, 624)
+ImageLabel_2.Visible = false
+ImageLabel_2.Image = "http://www.roblox.com/asset/?id=8139799244"
+ImageLabel_2.ScaleType = Enum.ScaleType.Tile
+
+-- 5s Glitch Intro Screen (DARK_CODE99)
+local IntroOverlay = Instance.new("Frame")
+IntroOverlay.Name = "DC99_IntroGlitch"
+IntroOverlay.Parent = InsertedObjects
+IntroOverlay.Size = UDim2.new(1, 0, 1, 0)
+IntroOverlay.Position = UDim2.new(0, 0, 0, 0)
+IntroOverlay.BackgroundColor3 = Color3.fromRGB(8, 6, 8)
+IntroOverlay.BackgroundTransparency = 0.12
+IntroOverlay.BorderSizePixel = 0
+IntroOverlay.ZIndex = 50
+
+local GlitchRedLayer = Instance.new("TextLabel")
+GlitchRedLayer.Parent = IntroOverlay
+GlitchRedLayer.Size = UDim2.new(0, 420, 0, 70)
+GlitchRedLayer.Position = UDim2.new(0.5, -3, 0.5, -2)
+GlitchRedLayer.AnchorPoint = Vector2.new(0.5, 0.5)
+GlitchRedLayer.BackgroundTransparency = 1
+GlitchRedLayer.Text = "DARK_CODE99"
+GlitchRedLayer.TextColor3 = Color3.fromRGB(245, 25, 40)
+GlitchRedLayer.TextTransparency = 0.35
+GlitchRedLayer.TextSize = 34
+GlitchRedLayer.Font = Enum.Font.GothamBlack
+GlitchRedLayer.ZIndex = 51
+
+local GlitchCyanLayer = Instance.new("TextLabel")
+GlitchCyanLayer.Parent = IntroOverlay
+GlitchCyanLayer.Size = UDim2.new(0, 420, 0, 70)
+GlitchCyanLayer.Position = UDim2.new(0.5, 3, 0.5, 2)
+GlitchCyanLayer.AnchorPoint = Vector2.new(0.5, 0.5)
+GlitchCyanLayer.BackgroundTransparency = 1
+GlitchCyanLayer.Text = "DARK_CODE99"
+GlitchCyanLayer.TextColor3 = Color3.fromRGB(255, 110, 120)
+GlitchCyanLayer.TextTransparency = 0.55
+GlitchCyanLayer.TextSize = 34
+GlitchCyanLayer.Font = Enum.Font.GothamBlack
+GlitchCyanLayer.ZIndex = 51
+
+local IntroMainText = Instance.new("TextLabel")
+IntroMainText.Parent = IntroOverlay
+IntroMainText.Size = UDim2.new(0, 420, 0, 70)
+IntroMainText.Position = UDim2.new(0.5, 0, 0.5, 0)
+IntroMainText.AnchorPoint = Vector2.new(0.5, 0.5)
+IntroMainText.BackgroundTransparency = 1
+IntroMainText.Text = "DARK_CODE99"
+IntroMainText.TextColor3 = Color3.fromRGB(255, 248, 250)
+IntroMainText.TextSize = 34
+IntroMainText.Font = Enum.Font.GothamBlack
+IntroMainText.ZIndex = 52
+
+local ScanBar1 = Instance.new("Frame")
+ScanBar1.Parent = IntroOverlay
+ScanBar1.Size = UDim2.new(1, 0, 0, 3)
+ScanBar1.Position = UDim2.new(0, 0, 0.42, 0)
+ScanBar1.BackgroundColor3 = Color3.fromRGB(235, 35, 50)
+ScanBar1.BackgroundTransparency = 0.3
+ScanBar1.BorderSizePixel = 0
+ScanBar1.ZIndex = 53
+
+local ScanBar2 = Instance.new("Frame")
+ScanBar2.Parent = IntroOverlay
+ScanBar2.Size = UDim2.new(1, 0, 0, 2)
+ScanBar2.Position = UDim2.new(0, 0, 0.58, 0)
+ScanBar2.BackgroundColor3 = Color3.fromRGB(160, 15, 28)
+ScanBar2.BackgroundTransparency = 0.35
+ScanBar2.BorderSizePixel = 0
+ScanBar2.ZIndex = 53
+
+-- Scripts:
+
+local function SPCPLY_fake_script()
+    local script = Instance.new('LocalScript', ImageButton)
+    script.Parent.MouseButton1Click:connect(function()
+        ImageLabel.Visible = not ImageLabel.Visible
+    end)
+end
+coroutine.wrap(SPCPLY_fake_script)()
+
+local function DKYE_fake_script()
+    local script = Instance.new('LocalScript', ImageLabel)
+    local UIS = game:GetService('UserInputService')
+    local frame = script.Parent
+    local dragToggle = nil
+    local dragSpeed = 0.2
+    local dragStart = nil
+    local startPos = nil
+
+    local function updateInput(input)
+        local delta = input.Position - dragStart
+        local position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X,
+            startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+        game:GetService('TweenService'):Create(frame, TweenInfo.new(dragSpeed), {Position = position}):Play()
+    end
+
+    frame.InputBegan:Connect(function(input)
+        if (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then 
+            dragToggle = true
+            dragStart = input.Position
+            startPos = frame.Position
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then
+                    dragToggle = false
+                end
+            end)
+        end
+    end)
+
+    UIS.InputChanged:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+            if dragToggle then
+                updateInput(input)
+            end
+        end
+    end)
+end
+coroutine.wrap(DKYE_fake_script)()
+
+local function RABBIT_DRAG_fake_script()
+    local script = Instance.new('LocalScript', ImageButton)
+    local UIS = game:GetService('UserInputService')
+    local btn = script.Parent
+    local dragToggle = nil
+    local dragSpeed = 0.18
+    local dragStart = nil
+    local startPos = nil
+
+    local function updateInput(input)
+        local delta = input.Position - dragStart
+        local position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X,
+            startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+        game:GetService('TweenService'):Create(btn, TweenInfo.new(dragSpeed), {Position = position}):Play()
+    end
+
+    btn.InputBegan:Connect(function(input)
+        if (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then 
+            dragToggle = true
+            dragStart = input.Position
+            startPos = btn.Position
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then
+                    dragToggle = false
+                end
+            end)
+        end
+    end)
+
+    UIS.InputChanged:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+            if dragToggle then
+                updateInput(input)
+            end
+        end
+    end)
+end
+coroutine.wrap(RABBIT_DRAG_fake_script)()
+
+local function YVMKZ_fake_script()
+    local script = Instance.new('LocalScript', CloseButton)
+    script.Parent.MouseButton1Click:Connect(function()
+        ImageLabel.Visible = false
+    end)
+end
+coroutine.wrap(YVMKZ_fake_script)()
+
+local function StartMainSpamSystem()
+    local function NVKN_fake_script()
+        local script = Instance.new('LocalScript', Button2)
+
+        script.Parent.MouseButton1Down:connect(function()
+            _G.Bin = true
+            while _G.Bin do
+                wait()
+                local am = 50
+                for i = 1,am do
+                    for _,obj in pairs(game:GetDescendants()) do
+                        if obj:IsA("RemoteEvent") then
+                            obj:FireServer()
+                        elseif obj:IsA("RemoteFunction") then
+                            obj:InvokeServer()
+                        end
+                    end
+                end
+            end
+        end)
+
+        toggle = false
+        script.Parent.MouseButton1Down:connect(function()
+            if toggle == true then 
+                toggle = false 
+            else
+                toggle = true
+            end
+            if toggle == true then 
+                script.Parent.BackgroundColor3 = Color3.fromRGB(48, 14, 20)
+                Button2Stroke.Color = Color3.fromRGB(240, 42, 58)
+            end
+            if toggle == false then 
+                script.Parent.BackgroundColor3 = Color3.fromRGB(22, 12, 16)
+                Button2Stroke.Color = Color3.fromRGB(185, 24, 34)
+            end
+
+            if toggle == true then
+                _G.Toggle = true
+                while _G.Toggle do
+                    pcall(function()
+                        game:GetService("ReplicatedStorage").GiveSword:Destroy()
+                    end)
+                    wait(1)
+                    local am = 50
+                    for i = 1,am do
+                        for _,obj in pairs(game:GetDescendants()) do
+                            if obj:IsA("RemoteEvent") then
+                                obj:FireServer()
+                            elseif obj:IsA("RemoteFunction") then
+                                obj:InvokeServer()
+                            end
+                        end
+                    end
+                end
+            end
+
+            if toggle == false then 
+                _G.Toggle = false
+                pcall(function()
+                    game:GetService("ReplicatedStorage").GiveSword:Destroy()
+                end)
+                wait(1)
+                local am = 50
+                for i = 1,am do
+                    for _,obj in pairs(game:GetDescendants()) do
+                        if obj:IsA("RemoteEvent") then
+                            obj:FireServer()
+                        elseif obj:IsA("RemoteFunction") then
+                            obj:InvokeServer()
+                        end
+                    end
+                end
+            end
+        end)
+    end
+    coroutine.wrap(NVKN_fake_script)()
+end
+
+coroutine.wrap(function()
+    local elapsed = 0
+    local glitchChars = {"D@RK_C0DE99", "DARK_CODE99", "D4RK_C0D399", "DARK_CODE99", "#ARK_CODE99"}
+    while elapsed < 5 do
+        local dx = math.random(-9, 9)
+        local dy = math.random(-5, 5)
+        IntroMainText.Position = UDim2.new(0.5, dx, 0.5, dy)
+        GlitchRedLayer.Position = UDim2.new(0.5, dx - math.random(2, 7), 0.5, dy + math.random(-3, 3))
+        GlitchCyanLayer.Position = UDim2.new(0.5, dx + math.random(2, 7), 0.5, dy - math.random(-3, 3))
+
+        if math.random(1, 3) == 1 then
+            IntroMainText.Text = glitchChars[math.random(1, #glitchChars)]
+            IntroOverlay.BackgroundTransparency = math.random(5, 28) / 100
+        else
+            IntroMainText.Text = "DARK_CODE99"
+            IntroOverlay.BackgroundTransparency = 0.12
+        end
+
+        ScanBar1.Position = UDim2.new(0, 0, math.random(25, 75) / 100, 0)
+        ScanBar2.Position = UDim2.new(0, 0, math.random(25, 75) / 100, 0)
+
+        local step = 0.05
+        wait(step)
+        elapsed = elapsed + step
+    end
+
+    IntroOverlay:Destroy()
+    ImageLabel.Visible = true
+    StartMainSpamSystem()
+end)()
+
+local function VTVV_fake_script()
+    local script = Instance.new('Script', ImageLabel_2)
+    wait(4)
+    script.Parent:Destroy()
+end
+coroutine.wrap(VTVV_fake_script)()
