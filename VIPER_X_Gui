@@ -1,0 +1,1223 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local ContentProvider = game:GetService("ContentProvider")
+local Lighting = game:GetService("Lighting")
+local MarketplaceService = game:GetService("MarketplaceService")
+
+local plr = Players.LocalPlayer
+local pGui = plr:WaitForChild("PlayerGui")
+
+if pGui:FindFirstChild("VIPER_X_Gui") then
+	pGui.VIPER_X_Gui:Destroy()
+end
+if pGui:FindFirstChild("DC99_MenuGui") then
+	pGui.DC99_MenuGui:Destroy()
+end
+
+local sg = Instance.new("ScreenGui")
+sg.Name = "VIPER_X_Gui"
+sg.ResetOnSpawn = false
+sg.IgnoreGuiInset = true
+sg.Parent = pGui
+
+local RABBIT_ID = "115147218676753"
+local RABBIT_IMG = "rbxthumb://type=Asset&id=" .. RABBIT_ID .. "&w=420&h=420"
+
+local RED_LINE = Color3.fromRGB(255, 32, 52)
+local RED_BRIGHT = Color3.fromRGB(220, 20, 40)
+local RED_GLOW = Color3.fromRGB(145, 10, 22)
+local RED_DARK = Color3.fromRGB(58, 6, 12)
+local GLASS_DARK = Color3.fromRGB(11, 10, 14)
+local GLASS_PANEL = Color3.fromRGB(18, 14, 18)
+local GLASS_BTN = Color3.fromRGB(24, 18, 23)
+
+local function addRedStroke(obj, thickness, transp)
+	local st = Instance.new("UIStroke")
+	st.Color = RED_LINE
+	st.Thickness = thickness or 1.5
+	st.Transparency = transp or 0.08
+	st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	st.Parent = obj
+	return st
+end
+
+local function addGradient(obj, c1, c2, rot)
+	local g = Instance.new("UIGradient")
+	g.Color = ColorSequence.new(c1, c2)
+	g.Rotation = rot or 90
+	g.Parent = obj
+	return g
+end
+
+-- ==================== شاشة ضوء اسم السكربت قبل التشغيل (ثلث ثانية) ====================
+local introFrame = Instance.new("Frame")
+introFrame.Name = "IntroSplash"
+introFrame.Size = UDim2.new(0, 196, 0, 64)
+introFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
+introFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+introFrame.BackgroundColor3 = GLASS_DARK
+introFrame.BackgroundTransparency = 0.08
+introFrame.BorderSizePixel = 0
+introFrame.ZIndex = 50
+introFrame.Parent = sg
+Instance.new("UICorner", introFrame).CornerRadius = UDim.new(0, 10)
+local introStroke = addRedStroke(introFrame, 2.5, 0)
+addGradient(introFrame, Color3.fromRGB(65, 10, 18), GLASS_DARK, 90)
+
+local introGlow = Instance.new("UIStroke")
+introGlow.Color = RED_LINE
+introGlow.Thickness = 6
+introGlow.Transparency = 0.25
+introGlow.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+introGlow.Parent = introFrame
+
+local introTitle = Instance.new("TextLabel")
+introTitle.Size = UDim2.new(1, -14, 1, -8)
+introTitle.Position = UDim2.new(0, 7, 0, 4)
+introTitle.BackgroundTransparency = 1
+introTitle.Text = "♛ VIPER X ♛"
+introTitle.TextColor3 = Color3.new(1, 1, 1)
+introTitle.TextSize = 19
+introTitle.Font = Enum.Font.GothamBlack
+introTitle.ZIndex = 51
+introTitle.Parent = introFrame
+
+local introTextStroke = Instance.new("UIStroke")
+introTextStroke.Color = RED_LINE
+introTextStroke.Thickness = 1.6
+introTextStroke.Transparency = 0.1
+introTextStroke.Parent = introTitle
+
+local openBtn = Instance.new("TextButton")
+openBtn.Size = UDim2.new(0, 86, 0, 30)
+openBtn.Position = UDim2.new(0, 10, 0.2, 0)
+openBtn.BackgroundColor3 = RED_GLOW
+openBtn.BackgroundTransparency = 0.12
+openBtn.Text = "VIPER X"
+openBtn.TextColor3 = Color3.new(1, 1, 1)
+openBtn.TextSize = 10
+openBtn.Font = Enum.Font.GothamBlack
+openBtn.Visible = false
+openBtn.Parent = sg
+Instance.new("UICorner", openBtn).CornerRadius = UDim.new(0, 7)
+addRedStroke(openBtn, 1.8, 0.05)
+addGradient(openBtn, RED_BRIGHT, RED_DARK, 90)
+
+local main = Instance.new("Frame")
+main.Size = UDim2.new(0, 346, 0, 276)
+main.Position = UDim2.new(0.5, 0, 0.5, 0)
+main.AnchorPoint = Vector2.new(0.5, 0.5)
+main.BackgroundColor3 = GLASS_DARK
+main.BackgroundTransparency = 0.14
+main.BorderSizePixel = 0
+main.Active = true
+main.Visible = false
+main.ZIndex = 2
+main.Parent = sg
+Instance.new("UICorner", main).CornerRadius = UDim.new(0, 10)
+addRedStroke(main, 2.0, 0.04)
+addGradient(main, Color3.fromRGB(28, 11, 15), GLASS_DARK, 135)
+
+-- ==================== أجنحة خلف السكربت ====================
+local wingsHolder = Instance.new("Frame")
+wingsHolder.Name = "WingsHolder"
+wingsHolder.Size = UDim2.new(1, 132, 1, 32)
+wingsHolder.Position = UDim2.new(0.5, 0, 0.5, 0)
+wingsHolder.AnchorPoint = Vector2.new(0.5, 0.5)
+wingsHolder.BackgroundTransparency = 1
+wingsHolder.ZIndex = 1
+wingsHolder.Parent = main
+
+local function buildWing(sideSign) -- -1 لليسار، +1 لليمين
+	local wing = Instance.new("Frame")
+	wing.Name = sideSign < 0 and "LeftWing" or "RightWing"
+	wing.Size = UDim2.new(0, 72, 0, 172)
+	wing.Position = sideSign < 0 and UDim2.new(0, -64, 0.5, -8) or UDim2.new(1, -8, 0.5, -8)
+	wing.AnchorPoint = Vector2.new(0, 0.5)
+	wing.BackgroundTransparency = 1
+	wing.ZIndex = 1
+	wing.Parent = wingsHolder
+
+	local feathers = {
+		{w = 66, h = 20, y = 22,  ang = 24,  col1 = RED_BRIGHT, col2 = RED_DARK},
+		{w = 74, h = 22, y = 46,  ang = 12,  col1 = RED_LINE,   col2 = RED_GLOW},
+		{w = 78, h = 23, y = 72,  ang = 2,   col1 = RED_BRIGHT, col2 = GLASS_DARK},
+		{w = 68, h = 21, y = 98,  ang = -10, col1 = RED_GLOW,   col2 = RED_DARK},
+		{w = 56, h = 18, y = 122, ang = -22, col1 = RED_DARK,   col2 = GLASS_DARK},
+	}
+
+	for _, f in ipairs(feathers) do
+		local blade = Instance.new("Frame")
+		blade.Size = UDim2.new(0, f.w, 0, f.h)
+		blade.Position = sideSign < 0
+			and UDim2.new(1, -5, 0, f.y)
+			or UDim2.new(0, 5, 0, f.y)
+		blade.AnchorPoint = sideSign < 0 and Vector2.new(1, 0.5) or Vector2.new(0, 0.5)
+		blade.Rotation = f.ang * sideSign
+		blade.BackgroundColor3 = f.col1
+		blade.BackgroundTransparency = 0.14
+		blade.BorderSizePixel = 0
+		blade.ZIndex = 1
+		blade.Parent = wing
+
+		Instance.new("UICorner", blade).CornerRadius = UDim.new(1, 0)
+		local st = addRedStroke(blade, 1.3, 0.15)
+		st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		addGradient(blade, f.col1, f.col2, sideSign < 0 and 0 or 180)
+	end
+end
+
+buildWing(-1)
+buildWing(1)
+
+local nav = Instance.new("Frame")
+nav.Size = UDim2.new(0, 98, 1, -14)
+nav.Position = UDim2.new(0, 7, 0, 7)
+nav.BackgroundColor3 = GLASS_PANEL
+nav.BackgroundTransparency = 0.25
+nav.BorderSizePixel = 0
+nav.ZIndex = 3
+nav.Parent = main
+Instance.new("UICorner", nav).CornerRadius = UDim.new(0, 8)
+addRedStroke(nav, 1.3, 0.18)
+
+local function makeTab(iconTxt, labelTxt, y, active)
+	local b = Instance.new("TextButton")
+	b.Name = labelTxt
+	b.Size = UDim2.new(1, -8, 0, 29)
+	b.Position = UDim2.new(0, 4, 0, y)
+	b.BackgroundColor3 = active and RED_BRIGHT or GLASS_BTN
+	b.BackgroundTransparency = active and 0.08 or 0.25
+	b.Text = ""
+	b.AutoButtonColor = false
+	b.ZIndex = 4
+	b.Parent = nav
+	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 7)
+	local st = addRedStroke(b, active and 1.6 or 1.1, active and 0.02 or 0.25)
+
+	local grad = Instance.new("UIGradient")
+	grad.Color = ColorSequence.new(RED_BRIGHT, RED_DARK)
+	grad.Rotation = 90
+	grad.Enabled = active
+	grad.Parent = b
+
+	local ic = Instance.new("TextLabel")
+	ic.Name = "Icon"
+	ic.Size = UDim2.new(0, 18, 1, 0)
+	ic.Position = UDim2.new(0, 4, 0, 0)
+	ic.BackgroundTransparency = 1
+	ic.Text = iconTxt
+	ic.TextColor3 = Color3.new(1, 1, 1)
+	ic.TextSize = 10
+	ic.Font = Enum.Font.GothamBlack
+	ic.ZIndex = 5
+	ic.Parent = b
+
+	local tl = Instance.new("TextLabel")
+	tl.Name = "Title"
+	tl.Size = UDim2.new(1, -36, 1, 0)
+	tl.Position = UDim2.new(0, 23, 0, 0)
+	tl.BackgroundTransparency = 1
+	tl.Text = labelTxt
+	tl.TextColor3 = Color3.new(1, 1, 1)
+	tl.TextSize = 9
+	tl.Font = Enum.Font.GothamBlack
+	tl.TextXAlignment = Enum.TextXAlignment.Left
+	tl.TextTruncate = Enum.TextTruncate.AtEnd
+	tl.ZIndex = 5
+	tl.Parent = b
+
+	local arr = Instance.new("TextLabel")
+	arr.Name = "Arrow"
+	arr.Size = UDim2.new(0, 12, 1, 0)
+	arr.Position = UDim2.new(1, -13, 0, 0)
+	arr.BackgroundTransparency = 1
+	arr.Text = ">"
+	arr.TextColor3 = Color3.new(1, 1, 1)
+	arr.TextSize = 11
+	arr.Font = Enum.Font.GothamBlack
+	arr.Visible = active
+	arr.ZIndex = 5
+	arr.Parent = b
+
+	return b, st, grad, arr
+end
+
+local tabHome, stHome, grHome, arHome = makeTab("⌂", "Home", 6, true)
+local tabTarget, stTarget, grTarget, arTarget = makeTab("◎", "Target", 39, false)
+local tabChar, stChar, grChar, arChar = makeTab("◉", "Character", 72, false)
+local tabLight, stLight, grLight, arLight = makeTab("☀", "Lighting", 105, false)
+local tabDev, stDev, grDev, arDev = makeTab("</>", "Developers", 138, false)
+
+local brandFooter = Instance.new("TextLabel")
+brandFooter.Size = UDim2.new(1, -8, 0, 38)
+brandFooter.Position = UDim2.new(0, 4, 1, -42)
+brandFooter.BackgroundTransparency = 1
+brandFooter.Text = "♛\nVIPER X"
+brandFooter.TextColor3 = RED_LINE
+brandFooter.TextSize = 12
+brandFooter.Font = Enum.Font.GothamBlack
+brandFooter.LineHeight = 1.05
+brandFooter.ZIndex = 4
+brandFooter.Parent = nav
+
+local content = Instance.new("Frame")
+content.Size = UDim2.new(1, -116, 1, -14)
+content.Position = UDim2.new(0, 110, 0, 7)
+content.BackgroundColor3 = GLASS_PANEL
+content.BackgroundTransparency = 0.22
+content.BorderSizePixel = 0
+content.ZIndex = 3
+content.Parent = main
+Instance.new("UICorner", content).CornerRadius = UDim.new(0, 8)
+addRedStroke(content, 1.4, 0.14)
+addGradient(content, Color3.fromRGB(36, 10, 15), GLASS_PANEL, 120)
+
+local function makeBtn(parent, txt, x, y, w, h, col)
+	local b = Instance.new("TextButton")
+	b.Size = UDim2.new(w, 0, 0, h)
+	b.Position = UDim2.new(x, 0, 0, y)
+	b.BackgroundColor3 = col
+	b.BackgroundTransparency = 0.18
+	b.Text = txt
+	b.TextColor3 = Color3.new(1, 1, 1)
+	b.TextSize = 9
+	b.Font = Enum.Font.GothamBlack
+	b.ZIndex = 4
+	b.Parent = parent
+	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 7)
+	addRedStroke(b, 1.2, 0.16)
+	return b
+end
+
+local function makeNumBox(parent, placeholder, x, y, w, h)
+	local tb = Instance.new("TextBox")
+	tb.Size = UDim2.new(w, 0, 0, h)
+	tb.Position = UDim2.new(x, 0, 0, y)
+	tb.BackgroundColor3 = GLASS_BTN
+	tb.BackgroundTransparency = 0.2
+	tb.PlaceholderText = placeholder
+	tb.PlaceholderColor3 = Color3.fromRGB(165, 155, 165)
+	tb.Text = ""
+	tb.TextColor3 = Color3.new(1, 1, 1)
+	tb.TextSize = 9
+	tb.Font = Enum.Font.GothamBold
+	tb.ClearTextOnFocus = false
+	tb.ZIndex = 4
+	tb.Parent = parent
+	Instance.new("UICorner", tb).CornerRadius = UDim.new(0, 7)
+	addRedStroke(tb, 1.2, 0.18)
+	return tb
+end
+
+-- ==================== صفحة 0: Home ====================
+local pHome = Instance.new("Frame")
+pHome.Size = UDim2.new(1, 0, 1, 0)
+pHome.BackgroundTransparency = 1
+pHome.Visible = true
+pHome.ZIndex = 4
+pHome.Parent = content
+
+local homeAv = Instance.new("ImageLabel")
+homeAv.Size = UDim2.new(0, 60, 0, 60)
+homeAv.Position = UDim2.new(0.04, 0, 0, 10)
+homeAv.BackgroundColor3 = GLASS_BTN
+homeAv.BackgroundTransparency = 0.2
+homeAv.BorderSizePixel = 0
+homeAv.ZIndex = 4
+homeAv.Parent = pHome
+Instance.new("UICorner", homeAv).CornerRadius = UDim.new(1, 0)
+addRedStroke(homeAv, 1.8, 0.04)
+
+task.spawn(function()
+	local ok, thumb = pcall(function()
+		return Players:GetUserThumbnailAsync(plr.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
+	end)
+	if ok and thumb and homeAv and homeAv.Parent then
+		homeAv.Image = thumb
+	end
+end)
+
+local welcomeTitle = Instance.new("TextLabel")
+welcomeTitle.Size = UDim2.new(0.66, 0, 0, 44)
+welcomeTitle.Position = UDim2.new(0.32, 0, 0, 8)
+welcomeTitle.BackgroundTransparency = 1
+welcomeTitle.Text = "يتمنى لك DARK_CODE99\nأجمل الأوقات في VIPER X\nDARK_CODE99 wishes you\nthe best time in VIPER X"
+welcomeTitle.TextColor3 = Color3.new(1, 1, 1)
+welcomeTitle.TextSize = 8
+welcomeTitle.Font = Enum.Font.GothamBlack
+welcomeTitle.TextXAlignment = Enum.TextXAlignment.Left
+welcomeTitle.TextYAlignment = Enum.TextYAlignment.Top
+welcomeTitle.LineHeight = 1.12
+welcomeTitle.ZIndex = 4
+welcomeTitle.Parent = pHome
+
+local welcomeSub = Instance.new("TextLabel")
+welcomeSub.Size = UDim2.new(0.66, 0, 0, 24)
+welcomeSub.Position = UDim2.new(0.32, 0, 0, 52)
+welcomeSub.BackgroundTransparency = 1
+welcomeSub.Text = "أهلاً @" .. plr.Name .. "\nWelcome @" .. plr.Name
+welcomeSub.TextColor3 = RED_LINE
+welcomeSub.TextSize = 8
+welcomeSub.Font = Enum.Font.GothamBold
+welcomeSub.TextXAlignment = Enum.TextXAlignment.Left
+welcomeSub.TextYAlignment = Enum.TextYAlignment.Top
+welcomeSub.LineHeight = 1.12
+welcomeSub.TextTruncate = Enum.TextTruncate.AtEnd
+welcomeSub.ZIndex = 4
+welcomeSub.Parent = pHome
+
+local welcomeBox = Instance.new("Frame")
+welcomeBox.Size = UDim2.new(0.92, 0, 0, 162)
+welcomeBox.Position = UDim2.new(0.04, 0, 0, 84)
+welcomeBox.BackgroundColor3 = GLASS_BTN
+welcomeBox.BackgroundTransparency = 0.22
+welcomeBox.BorderSizePixel = 0
+welcomeBox.ZIndex = 4
+welcomeBox.Parent = pHome
+Instance.new("UICorner", welcomeBox).CornerRadius = UDim.new(0, 8)
+addRedStroke(welcomeBox, 1.4, 0.14)
+addGradient(welcomeBox, Color3.fromRGB(45, 11, 17), GLASS_BTN, 90)
+
+local welcomePad = Instance.new("UIPadding")
+welcomePad.PaddingTop = UDim.new(0, 6)
+welcomePad.PaddingBottom = UDim.new(0, 6)
+welcomePad.PaddingLeft = UDim.new(0, 8)
+welcomePad.PaddingRight = UDim.new(0, 8)
+welcomePad.Parent = welcomeBox
+
+local welcomeLayout = Instance.new("UIListLayout")
+welcomeLayout.SortOrder = Enum.SortOrder.LayoutOrder
+welcomeLayout.Padding = UDim.new(0, 4)
+welcomeLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+welcomeLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+welcomeLayout.Parent = welcomeBox
+
+local crownTop = Instance.new("TextLabel")
+crownTop.LayoutOrder = 1
+crownTop.Size = UDim2.new(1, 0, 0, 12)
+crownTop.BackgroundTransparency = 1
+crownTop.Text = "♛"
+crownTop.TextColor3 = RED_LINE
+crownTop.TextSize = 11
+crownTop.Font = Enum.Font.GothamBlack
+crownTop.ZIndex = 5
+crownTop.Parent = welcomeBox
+
+local welcomeAr = Instance.new("TextLabel")
+welcomeAr.LayoutOrder = 2
+welcomeAr.Size = UDim2.new(1, 0, 0, 54)
+welcomeAr.BackgroundTransparency = 1
+welcomeAr.Text = "مرحباً بك في واجهة VIPER X الزجاجية.\nيتمنى لك DARK_CODE99 تجربة ممتعة ومليئة بالحماس وتحكماً سلساً بكل الأدوات."
+welcomeAr.TextColor3 = Color3.fromRGB(240, 235, 240)
+welcomeAr.TextSize = 8
+welcomeAr.Font = Enum.Font.GothamBold
+welcomeAr.LineHeight = 1.18
+welcomeAr.TextWrapped = true
+welcomeAr.ZIndex = 5
+welcomeAr.Parent = welcomeBox
+
+local welcomeDivider = Instance.new("Frame")
+welcomeDivider.LayoutOrder = 3
+welcomeDivider.Size = UDim2.new(0.7, 0, 0, 1)
+welcomeDivider.BackgroundColor3 = RED_LINE
+welcomeDivider.BackgroundTransparency = 0.35
+welcomeDivider.BorderSizePixel = 0
+welcomeDivider.ZIndex = 5
+welcomeDivider.Parent = welcomeBox
+
+local welcomeEn = Instance.new("TextLabel")
+welcomeEn.LayoutOrder = 4
+welcomeEn.Size = UDim2.new(1, 0, 0, 54)
+welcomeEn.BackgroundTransparency = 1
+welcomeEn.Text = "Welcome to the VIPER X glass interface.\nDARK_CODE99 wishes you an exciting experience and smooth control over all tools."
+welcomeEn.TextColor3 = Color3.fromRGB(205, 198, 210)
+welcomeEn.TextSize = 8
+welcomeEn.Font = Enum.Font.GothamBold
+welcomeEn.LineHeight = 1.18
+welcomeEn.TextWrapped = true
+welcomeEn.ZIndex = 5
+welcomeEn.Parent = welcomeBox
+
+-- ==================== صفحة 1: Target ====================
+local pTarget = Instance.new("Frame")
+pTarget.Size = UDim2.new(1, 0, 1, 0)
+pTarget.BackgroundTransparency = 1
+pTarget.Visible = false
+pTarget.ZIndex = 4
+pTarget.Parent = content
+
+local nameBox = makeNumBox(pTarget, "Player name...", 0.04, 6, 0.92, 24)
+
+local avImg = Instance.new("ImageLabel")
+avImg.Size = UDim2.new(0, 36, 0, 36)
+avImg.Position = UDim2.new(0.04, 0, 0, 34)
+avImg.BackgroundColor3 = GLASS_BTN
+avImg.BackgroundTransparency = 0.2
+avImg.BorderSizePixel = 0
+avImg.ZIndex = 4
+avImg.Parent = pTarget
+Instance.new("UICorner", avImg).CornerRadius = UDim.new(1, 0)
+addRedStroke(avImg, 1.5, 0.08)
+
+local tLbl = Instance.new("TextLabel")
+tLbl.Size = UDim2.new(0.72, 0, 0, 18)
+tLbl.Position = UDim2.new(0.24, 0, 0, 35)
+tLbl.BackgroundTransparency = 1
+tLbl.Text = "Target: NONE"
+tLbl.TextColor3 = Color3.new(1, 1, 1)
+tLbl.TextSize = 10
+tLbl.Font = Enum.Font.GothamBlack
+tLbl.TextXAlignment = Enum.TextXAlignment.Left
+tLbl.TextTruncate = Enum.TextTruncate.AtEnd
+tLbl.ZIndex = 4
+tLbl.Parent = pTarget
+
+local sLbl = Instance.new("TextLabel")
+sLbl.Size = UDim2.new(0.72, 0, 0, 16)
+sLbl.Position = UDim2.new(0.24, 0, 0, 53)
+sLbl.BackgroundTransparency = 1
+sLbl.Text = "Ready"
+sLbl.TextColor3 = Color3.fromRGB(205, 195, 200)
+sLbl.TextSize = 9
+sLbl.Font = Enum.Font.GothamBold
+sLbl.TextXAlignment = Enum.TextXAlignment.Left
+sLbl.ZIndex = 4
+sLbl.Parent = pTarget
+
+local COL_W = 0.44
+local BTN_H = 24
+local LEFT_X = 0.04
+local RIGHT_X = 0.52
+
+local tpBtn = makeBtn(pTarget, "TP TO PLAYER", LEFT_X, 76, COL_W, BTN_H, RED_GLOW)
+local nextBtn = makeBtn(pTarget, "NEXT", RIGHT_X, 76, COL_W, BTN_H, GLASS_BTN)
+
+local standBtn = makeBtn(pTarget, "Stand", LEFT_X, 105, COL_W, BTN_H, GLASS_BTN)
+local headsitBtn = makeBtn(pTarget, "Headsit", RIGHT_X, 105, COL_W, BTN_H, GLASS_BTN)
+
+local doggyBtn = makeBtn(pTarget, "Doggy", LEFT_X, 134, COL_W, BTN_H, GLASS_BTN)
+local backpackBtn = makeBtn(pTarget, "Backpack", RIGHT_X, 134, COL_W, BTN_H, GLASS_BTN)
+
+local dragBtn = makeBtn(pTarget, "Drag", LEFT_X, 163, COL_W, BTN_H, GLASS_BTN)
+local aimBtn = makeBtn(pTarget, "AIMBOT", RIGHT_X, 163, COL_W, BTN_H, GLASS_BTN)
+
+-- ==================== صفحة 2: Character ====================
+local pChar = Instance.new("Frame")
+pChar.Size = UDim2.new(1, 0, 1, 0)
+pChar.BackgroundTransparency = 1
+pChar.Visible = false
+pChar.ZIndex = 4
+pChar.Parent = content
+
+local speedBtn = makeBtn(pChar, "Speed", LEFT_X, 12, COL_W, 29, GLASS_BTN)
+local speedBox = makeNumBox(pChar, "Number [1-1000]", RIGHT_X, 12, COL_W, 29)
+
+local jumpBtn = makeBtn(pChar, "Jump", LEFT_X, 48, COL_W, 29, GLASS_BTN)
+local jumpBox = makeNumBox(pChar, "Number [1-1000]", RIGHT_X, 48, COL_W, 29)
+
+local flyBtn = makeBtn(pChar, "Fly", LEFT_X, 84, COL_W, 29, GLASS_BTN)
+local saveCpBtn = makeBtn(pChar, "Save checkpoint", RIGHT_X, 84, COL_W, 29, GLASS_BTN)
+
+local respawnBtn = makeBtn(pChar, "Respawn", LEFT_X, 120, COL_W, 29, RED_GLOW)
+local clearCpBtn = makeBtn(pChar, "Clear checkpoint", RIGHT_X, 120, COL_W, 29, GLASS_BTN)
+
+-- ==================== صفحة 3: Lighting ====================
+local pLight = Instance.new("Frame")
+pLight.Size = UDim2.new(1, 0, 1, 0)
+pLight.BackgroundTransparency = 1
+pLight.Visible = false
+pLight.ZIndex = 4
+pLight.Parent = content
+
+local dist = 3.5
+local offsetVec = Vector3.new(0, 0, -dist)
+
+local dayBtn = makeBtn(pLight, "Day", LEFT_X, 14, COL_W, 30, GLASS_BTN)
+local nightBtn = makeBtn(pLight, "Night", RIGHT_X, 14, COL_W, 30, GLASS_BTN)
+
+local shadersBtn = makeBtn(pLight, "Shaders", LEFT_X, 52, COL_W, 30, GLASS_BTN)
+local neonRedBtn = makeBtn(pLight, "Neon Red", RIGHT_X, 52, COL_W, 30, GLASS_BTN)
+
+local midnightBtn = makeBtn(pLight, "Midnight", LEFT_X, 90, COL_W, 30, GLASS_BTN)
+local brightBtn = makeBtn(pLight, "Bright", RIGHT_X, 90, COL_W, 30, GLASS_BTN)
+
+local resetLightBtn = makeBtn(pLight, "Reset Lighting", 0.04, 130, 0.92, 30, RED_GLOW)
+
+local activeLightMode = "NONE"
+local shadersOn = false
+
+local function getOrCreateEffect(className, name)
+	local eff = Lighting:FindFirstChild(name)
+	if eff and not eff:IsA(className) then
+		eff:Destroy()
+		eff = nil
+	end
+	if not eff then
+		eff = Instance.new(className)
+		eff.Name = name
+		eff.Parent = Lighting
+	end
+	return eff
+end
+
+local function clearCustomEffects()
+	for _, n in ipairs({"VIPER_Color", "VIPER_Bloom", "VIPER_Atmos"}) do
+		local e = Lighting:FindFirstChild(n)
+		if e then e:Destroy() end
+	end
+end
+
+local function applyShaders()
+	if not shadersOn then
+		clearCustomEffects()
+		return
+	end
+	local cc = getOrCreateEffect("ColorCorrectionEffect", "VIPER_Color")
+	cc.Contrast = 0.22
+	cc.Saturation = 0.25
+	cc.TintColor = Color3.fromRGB(255, 240, 242)
+
+	local bl = getOrCreateEffect("BloomEffect", "VIPER_Bloom")
+	bl.Intensity = 0.65
+	bl.Size = 24
+	bl.Threshold = 1.1
+
+	local at = getOrCreateEffect("Atmosphere", "VIPER_Atmos")
+	at.Density = 0.25
+	at.Haze = 0.6
+end
+
+local function applyLightingMode(mode)
+	activeLightMode = mode
+	if mode == "Day" then
+		Lighting.ClockTime = 14
+		Lighting.Brightness = 2.5
+		Lighting.Ambient = Color3.fromRGB(160, 160, 165)
+		Lighting.OutdoorAmbient = Color3.fromRGB(170, 170, 175)
+	elseif mode == "Night" then
+		Lighting.ClockTime = 0
+		Lighting.Brightness = 0.5
+		Lighting.Ambient = Color3.fromRGB(45, 50, 75)
+		Lighting.OutdoorAmbient = Color3.fromRGB(35, 40, 65)
+	elseif mode == "Neon Red" then
+		Lighting.ClockTime = 21.5
+		Lighting.Brightness = 1.8
+		Lighting.Ambient = Color3.fromRGB(120, 20, 30)
+		Lighting.OutdoorAmbient = Color3.fromRGB(140, 25, 40)
+	elseif mode == "Midnight" then
+		Lighting.ClockTime = 2
+		Lighting.Brightness = 0.25
+		Lighting.Ambient = Color3.fromRGB(25, 25, 40)
+		Lighting.OutdoorAmbient = Color3.fromRGB(20, 20, 35)
+	elseif mode == "Bright" then
+		Lighting.ClockTime = 12
+		Lighting.Brightness = 4.5
+		Lighting.Ambient = Color3.fromRGB(220, 220, 220)
+		Lighting.OutdoorAmbient = Color3.fromRGB(235, 235, 235)
+	elseif mode == "Reset" then
+		activeLightMode = "NONE"
+		shadersOn = false
+		clearCustomEffects()
+		Lighting.ClockTime = 14
+		Lighting.Brightness = 2
+		Lighting.Ambient = Color3.fromRGB(128, 128, 128)
+		Lighting.OutdoorAmbient = Color3.fromRGB(128, 128, 128)
+	end
+end
+
+-- ==================== صفحة 4: Developers ====================
+local pDev = Instance.new("Frame")
+pDev.Size = UDim2.new(1, 0, 1, 0)
+pDev.BackgroundTransparency = 1
+pDev.Visible = false
+pDev.ZIndex = 4
+pDev.Parent = content
+
+local devCircleBg = Instance.new("Frame")
+devCircleBg.Size = UDim2.new(0, 74, 0, 74)
+devCircleBg.Position = UDim2.new(0.5, -37, 0, 12)
+devCircleBg.BackgroundColor3 = Color3.fromRGB(42, 12, 18)
+devCircleBg.BackgroundTransparency = 0.1
+devCircleBg.BorderSizePixel = 0
+devCircleBg.ClipsDescendants = true
+devCircleBg.ZIndex = 4
+devCircleBg.Parent = pDev
+Instance.new("UICorner", devCircleBg).CornerRadius = UDim.new(1, 0)
+addRedStroke(devCircleBg, 1.8, 0.04)
+
+local devImg = Instance.new("ImageLabel")
+devImg.Size = UDim2.new(1, 0, 1, 0)
+devImg.Position = UDim2.new(0, 0, 0, 0)
+devImg.BackgroundTransparency = 1
+devImg.BorderSizePixel = 0
+devImg.Image = "rbxassetid://" .. RABBIT_ID
+devImg.ImageTransparency = 0
+devImg.ScaleType = Enum.ScaleType.Fit
+devImg.ZIndex = 5
+devImg.Parent = devCircleBg
+Instance.new("UICorner", devImg).CornerRadius = UDim.new(1, 0)
+
+local function loadRabbitImage()
+	local numId = tonumber(RABBIT_ID)
+	task.spawn(function()
+		local candidates = {"rbxassetid://" .. RABBIT_ID, RABBIT_IMG}
+		if numId then
+			pcall(function()
+				local info = MarketplaceService:GetProductInfo(numId)
+				if info and info.AssetId then
+					table.insert(candidates, 1, "rbxassetid://" .. tostring(info.AssetId))
+					table.insert(candidates, 2, "rbxthumb://type=Asset&id=" .. tostring(info.AssetId) .. "&w=420&h=420")
+				end
+			end)
+		end
+
+		for _, imgUrl in ipairs(candidates) do
+			if not devImg or not devImg.Parent then break end
+			devImg.Image = imgUrl
+			pcall(function()
+				ContentProvider:PreloadAsync({devImg})
+			end)
+			task.wait(0.35)
+			if devImg.IsLoaded then
+				break
+			end
+		end
+	end)
+end
+loadRabbitImage()
+
+local devName = Instance.new("TextLabel")
+devName.Size = UDim2.new(1, -14, 0, 24)
+devName.Position = UDim2.new(0, 7, 0, 92)
+devName.BackgroundTransparency = 1
+devName.Text = "Mr.elyas"
+devName.TextColor3 = Color3.new(1, 1, 1)
+devName.TextSize = 14
+devName.Font = Enum.Font.GothamBlack
+devName.ZIndex = 4
+devName.Parent = pDev
+
+local devTag = Instance.new("TextLabel")
+devTag.Size = UDim2.new(1, -14, 0, 20)
+devTag.Position = UDim2.new(0, 7, 0, 118)
+devTag.BackgroundTransparency = 1
+devTag.Text = "DARK_CODE99"
+devTag.TextColor3 = RED_LINE
+devTag.TextSize = 11
+devTag.Font = Enum.Font.GothamBlack
+devTag.ZIndex = 4
+devTag.Parent = pDev
+
+local devGithub = Instance.new("TextLabel")
+devGithub.Size = UDim2.new(1, -14, 0, 20)
+devGithub.Position = UDim2.new(0, 7, 0, 140)
+devGithub.BackgroundTransparency = 1
+devGithub.Text = "GitHub: elyaszanila"
+devGithub.TextColor3 = Color3.fromRGB(220, 215, 220)
+devGithub.TextSize = 10
+devGithub.Font = Enum.Font.GothamBold
+devGithub.ZIndex = 4
+devGithub.Parent = pDev
+
+local tabList = {
+	{btn = tabHome, st = stHome, gr = grHome, ar = arHome, name = "Home"},
+	{btn = tabTarget, st = stTarget, gr = grTarget, ar = arTarget, name = "Target"},
+	{btn = tabChar, st = stChar, gr = grChar, ar = arChar, name = "Character"},
+	{btn = tabLight, st = stLight, gr = grLight, ar = arLight, name = "Lighting"},
+	{btn = tabDev, st = stDev, gr = grDev, ar = arDev, name = "Developers"},
+}
+
+local function showTab(name)
+	pHome.Visible = (name == "Home")
+	pTarget.Visible = (name == "Target")
+	pChar.Visible = (name == "Character")
+	pLight.Visible = (name == "Lighting")
+	pDev.Visible = (name == "Developers")
+
+	for _, item in ipairs(tabList) do
+		local active = (item.name == name)
+		item.btn.BackgroundColor3 = active and RED_BRIGHT or GLASS_BTN
+		item.btn.BackgroundTransparency = active and 0.08 or 0.25
+		item.gr.Enabled = active
+		item.ar.Visible = active
+		if item.st then
+			item.st.Color = RED_LINE
+			item.st.Thickness = active and 1.6 or 1.1
+			item.st.Transparency = active and 0.02 or 0.25
+		end
+	end
+
+	if name == "Developers" then
+		loadRabbitImage()
+	end
+end
+
+for _, item in ipairs(tabList) do
+	item.btn.MouseButton1Click:Connect(function()
+		showTab(item.name)
+	end)
+end
+
+openBtn.MouseButton1Click:Connect(function()
+	main.Visible = not main.Visible
+end)
+
+-- Drag
+local dragging, dragStart, startPos
+main.InputBegan:Connect(function(inp)
+	if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+		dragging = true
+		dragStart = inp.Position
+		startPos = main.Position
+	end
+end)
+UserInputService.InputEnded:Connect(function(inp)
+	if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+		dragging = false
+	end
+end)
+UserInputService.InputChanged:Connect(function(inp)
+	if dragging and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then
+		local d = inp.Position - dragStart
+		main.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X, startPos.Y.Scale, startPos.Y.Offset + d.Y)
+	end
+end)
+
+-- Logic
+local selected = nil
+local cycleIdx = 1
+local activeAttachMode = "NONE" -- NONE | Stand | Headsit | Doggy | Backpack | Drag
+local aimState = "OFF"
+local aimPart = "Head"
+local lastId = nil
+
+local speedActive = false
+local customSpeed = 50
+
+local jumpActive = false
+local customJump = 100
+
+local flyState = "OFF"
+local flySpeed = 55
+local savedCheckpoint = nil
+
+local OFF_COLOR = GLASS_BTN
+local ON_COLOR = RED_GLOW
+
+local function setBtnState(btn, isOn)
+	btn.BackgroundColor3 = isOn and ON_COLOR or OFF_COLOR
+	btn.BackgroundTransparency = isOn and 0.12 or 0.22
+	local st = btn:FindFirstChildOfClass("UIStroke")
+	if st then
+		st.Color = RED_LINE
+		st.Transparency = isOn and 0.04 or 0.18
+	end
+end
+
+local function syncVisuals()
+	setBtnState(standBtn, activeAttachMode == "Stand")
+	setBtnState(headsitBtn, activeAttachMode == "Headsit")
+	setBtnState(doggyBtn, activeAttachMode == "Doggy")
+	setBtnState(backpackBtn, activeAttachMode == "Backpack")
+	setBtnState(dragBtn, activeAttachMode == "Drag")
+	setBtnState(aimBtn, aimState == "ON")
+	setBtnState(speedBtn, speedActive)
+	setBtnState(jumpBtn, jumpActive)
+	setBtnState(flyBtn, flyState == "ON")
+	setBtnState(saveCpBtn, savedCheckpoint ~= nil)
+	setBtnState(dayBtn, activeLightMode == "Day")
+	setBtnState(nightBtn, activeLightMode == "Night")
+	setBtnState(shadersBtn, shadersOn)
+	setBtnState(neonRedBtn, activeLightMode == "Neon Red")
+	setBtnState(midnightBtn, activeLightMode == "Midnight")
+	setBtnState(brightBtn, activeLightMode == "Bright")
+end
+
+dayBtn.MouseButton1Click:Connect(function()
+	applyLightingMode(activeLightMode == "Day" and "Reset" or "Day")
+	syncVisuals()
+end)
+
+nightBtn.MouseButton1Click:Connect(function()
+	applyLightingMode(activeLightMode == "Night" and "Reset" or "Night")
+	syncVisuals()
+end)
+
+shadersBtn.MouseButton1Click:Connect(function()
+	shadersOn = not shadersOn
+	applyShaders()
+	syncVisuals()
+end)
+
+neonRedBtn.MouseButton1Click:Connect(function()
+	applyLightingMode(activeLightMode == "Neon Red" and "Reset" or "Neon Red")
+	syncVisuals()
+end)
+
+midnightBtn.MouseButton1Click:Connect(function()
+	applyLightingMode(activeLightMode == "Midnight" and "Reset" or "Midnight")
+	syncVisuals()
+end)
+
+brightBtn.MouseButton1Click:Connect(function()
+	applyLightingMode(activeLightMode == "Bright" and "Reset" or "Bright")
+	syncVisuals()
+end)
+
+resetLightBtn.MouseButton1Click:Connect(function()
+	applyLightingMode("Reset")
+	syncVisuals()
+end)
+
+local function parseClampedNumber(txt, fallback)
+	local n = tonumber(txt)
+	if not n then return fallback end
+	return math.clamp(n, 1, 1000)
+end
+
+local function getRoot(p)
+	return p and p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+end
+
+local function getHead(p)
+	local char = p and p.Character
+	if not char then return nil end
+	return char:FindFirstChild("Head") or char:FindFirstChild("HumanoidRootPart")
+end
+
+local function getHum(p)
+	return p and p.Character and p.Character:FindFirstChildOfClass("Humanoid")
+end
+
+local function applySpeedValue(val)
+	customSpeed = math.clamp(val, 1, 1000)
+	flySpeed = customSpeed
+	speedActive = true
+	local h = getHum(plr)
+	if h then
+		h.WalkSpeed = customSpeed
+	end
+	syncVisuals()
+end
+
+local function applyJumpValue(val)
+	customJump = math.clamp(val, 1, 1000)
+	jumpActive = true
+	local h = getHum(plr)
+	if h then
+		h.UseJumpPower = true
+		h.JumpPower = customJump
+	end
+	syncVisuals()
+end
+
+local function toggleAttachMode(modeName)
+	if activeAttachMode == modeName then
+		activeAttachMode = "NONE"
+		local h1 = getHum(plr)
+		if h1 then h1.Sit = false end
+	else
+		activeAttachMode = modeName
+		flyState = "OFF"
+		local h1 = getHum(plr)
+		if h1 then
+			h1.PlatformStand = false
+			h1.Sit = (modeName == "Headsit" or modeName == "Backpack")
+		end
+	end
+	syncVisuals()
+end
+
+local function others()
+	local t = {}
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p ~= plr then table.insert(t, p) end
+	end
+	return t
+end
+
+local function matchPlayer(q)
+	q = string.lower((q or ""):gsub("%s+", ""))
+	if q == "" then return nil end
+	for _, p in ipairs(others()) do
+		if string.find(string.lower(p.Name), q, 1, true) or string.find(string.lower(p.DisplayName), q, 1, true) then
+			return p
+		end
+	end
+	return nil
+end
+
+local function refreshTarget(byName)
+	local list = others()
+	if #list == 0 then
+		selected = nil
+		tLbl.Text = "Target: NONE"
+		avImg.Image = ""
+		return
+	end
+	if byName and nameBox.Text ~= "" then
+		selected = matchPlayer(nameBox.Text)
+		if not selected then
+			tLbl.Text = "Not Found"
+			avImg.Image = ""
+			return
+		end
+	else
+		if cycleIdx > #list then cycleIdx = 1 end
+		selected = list[cycleIdx]
+	end
+	tLbl.Text = selected.Name
+	sLbl.Text = "Selected"
+	if selected.UserId ~= lastId then
+		lastId = selected.UserId
+		task.spawn(function()
+			local ok, thumb = pcall(function()
+				return Players:GetUserThumbnailAsync(selected.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
+			end)
+			if ok and thumb and selected then avImg.Image = thumb end
+		end)
+	end
+end
+
+nameBox:GetPropertyChangedSignal("Text"):Connect(function()
+	refreshTarget(nameBox.Text ~= "")
+end)
+
+nextBtn.MouseButton1Click:Connect(function()
+	local list = others()
+	if #list > 0 then cycleIdx = (cycleIdx % #list) + 1 end
+	nameBox.Text = ""
+	refreshTarget(false)
+end)
+
+tpBtn.MouseButton1Click:Connect(function()
+	local r1, r2 = getRoot(plr), getRoot(selected)
+	if r1 and r2 then
+		r1.CFrame = CFrame.lookAt(r2.Position + r2.CFrame:VectorToWorldSpace(offsetVec) + Vector3.new(0, 1.5, 0), r2.Position)
+	end
+end)
+
+standBtn.MouseButton1Click:Connect(function() toggleAttachMode("Stand") end)
+headsitBtn.MouseButton1Click:Connect(function() toggleAttachMode("Headsit") end)
+doggyBtn.MouseButton1Click:Connect(function() toggleAttachMode("Doggy") end)
+backpackBtn.MouseButton1Click:Connect(function() toggleAttachMode("Backpack") end)
+dragBtn.MouseButton1Click:Connect(function() toggleAttachMode("Drag") end)
+
+aimBtn.MouseButton1Click:Connect(function()
+	aimState = (aimState == "ON") and "OFF" or "ON"
+	syncVisuals()
+end)
+
+speedBtn.MouseButton1Click:Connect(function()
+	if speedBox.Text ~= "" then
+		applySpeedValue(parseClampedNumber(speedBox.Text, customSpeed))
+	else
+		speedActive = not speedActive
+		local h = getHum(plr)
+		if h then
+			h.WalkSpeed = speedActive and customSpeed or 20
+		end
+		syncVisuals()
+	end
+end)
+
+speedBox.FocusLost:Connect(function()
+	if speedBox.Text ~= "" then
+		applySpeedValue(parseClampedNumber(speedBox.Text, customSpeed))
+	end
+end)
+
+jumpBtn.MouseButton1Click:Connect(function()
+	if jumpBox.Text ~= "" then
+		applyJumpValue(parseClampedNumber(jumpBox.Text, customJump))
+	else
+		jumpActive = not jumpActive
+		local h = getHum(plr)
+		if h then
+			h.UseJumpPower = true
+			h.JumpPower = jumpActive and customJump or 50
+		end
+		syncVisuals()
+	end
+end)
+
+jumpBox.FocusLost:Connect(function()
+	if jumpBox.Text ~= "" then
+		applyJumpValue(parseClampedNumber(jumpBox.Text, customJump))
+	end
+end)
+
+flyBtn.MouseButton1Click:Connect(function()
+	flyState = (flyState == "ON") and "OFF" or "ON"
+	local h = getHum(plr)
+	local r = getRoot(plr)
+	if flyState == "ON" then
+		activeAttachMode = "NONE"
+		if h then
+			h.Sit = false
+			h.PlatformStand = true
+		end
+		if r then
+			r.AssemblyLinearVelocity = Vector3.zero
+			r.AssemblyAngularVelocity = Vector3.zero
+		end
+	else
+		if h then h.PlatformStand = false end
+	end
+	syncVisuals()
+end)
+
+saveCpBtn.MouseButton1Click:Connect(function()
+	local r = getRoot(plr)
+	if not r then return end
+	if not savedCheckpoint then
+		savedCheckpoint = r.CFrame
+		syncVisuals()
+	else
+		r.AssemblyLinearVelocity = Vector3.zero
+		r.AssemblyAngularVelocity = Vector3.zero
+		r.CFrame = savedCheckpoint + Vector3.new(0, 1.5, 0)
+	end
+end)
+
+clearCpBtn.MouseButton1Click:Connect(function()
+	savedCheckpoint = nil
+	syncVisuals()
+end)
+
+respawnBtn.MouseButton1Click:Connect(function()
+	local h = getHum(plr)
+	if h then
+		h.Health = 0
+	end
+end)
+
+plr.CharacterAdded:Connect(function(char)
+	local h = char:WaitForChild("Humanoid", 5)
+	local r = char:WaitForChild("HumanoidRootPart", 5)
+	if h then
+		if speedActive then h.WalkSpeed = customSpeed end
+		if jumpActive then
+			h.UseJumpPower = true
+			h.JumpPower = customJump
+		end
+	end
+	if savedCheckpoint and r then
+		task.wait(0.15)
+		r.CFrame = savedCheckpoint + Vector3.new(0, 1.5, 0)
+	end
+end)
+
+pcall(function() RunService:UnbindFromRenderStep("DC99_Aim") end)
+RunService:BindToRenderStep("DC99_Aim", Enum.RenderPriority.Camera.Value + 2, function()
+	if aimState ~= "ON" or not selected or not selected.Character then return end
+	local cam = workspace.CurrentCamera
+	local part = selected.Character:FindFirstChild(aimPart) or selected.Character:FindFirstChild("HumanoidRootPart")
+	if cam and part then
+		cam.CFrame = CFrame.lookAt(cam.CFrame.Position, part.Position)
+	end
+end)
+
+RunService.Heartbeat:Connect(function(dt)
+	local r1 = getRoot(plr)
+	local h1 = getHum(plr)
+	if not r1 then return end
+
+	if speedActive and h1 and h1.WalkSpeed ~= customSpeed then
+		h1.WalkSpeed = customSpeed
+	end
+	if jumpActive and h1 then
+		if not h1.UseJumpPower then
+			h1.UseJumpPower = true
+		end
+		if h1.JumpPower ~= customJump then
+			h1.JumpPower = customJump
+		end
+	end
+
+	if flyState == "ON" then
+		if h1 and not h1.PlatformStand then h1.PlatformStand = true end
+		local cam = workspace.CurrentCamera
+		local moveVec = h1 and h1.MoveDirection or Vector3.zero
+		r1.AssemblyLinearVelocity = Vector3.zero
+		r1.AssemblyAngularVelocity = Vector3.zero
+		if moveVec.Magnitude > 0 then
+			local dir = Vector3.new(moveVec.X, 0, moveVec.Z)
+			if dir.Magnitude > 0 then
+				dir = dir.Unit
+				local yLift = cam and (cam.CFrame.LookVector.Y * 0.55) or 0
+				r1.CFrame = r1.CFrame + (Vector3.new(dir.X, yLift, dir.Z) * flySpeed * dt)
+			end
+		end
+		if cam then
+			local lookXZ = Vector3.new(cam.CFrame.LookVector.X, 0, cam.CFrame.LookVector.Z)
+			if lookXZ.Magnitude > 0.001 then
+				r1.CFrame = CFrame.lookAt(r1.Position, r1.Position + lookXZ)
+			end
+		end
+		return
+	end
+
+	if activeAttachMode == "NONE" or not selected then return end
+	local r2 = getRoot(selected)
+	if not r2 then return end
+
+	r1.AssemblyLinearVelocity = Vector3.zero
+	r1.AssemblyAngularVelocity = Vector3.zero
+	local t = os.clock()
+
+	if activeAttachMode == "Stand" then
+		local standPos = r2.Position + (r2.CFrame.LookVector * 2.4)
+		r1.CFrame = r1.CFrame:Lerp(CFrame.lookAt(standPos, r2.Position), 0.5)
+
+	elseif activeAttachMode == "Headsit" then
+		local tHead = getHead(selected)
+		if tHead then
+			if h1 and not h1.Sit then h1.Sit = true end
+			local seatPos = tHead.Position + Vector3.new(0, (tHead.Size.Y * 0.5) + 1.4, 0)
+			r1.CFrame = r1.CFrame:Lerp(CFrame.lookAt(seatPos, seatPos + tHead.CFrame.LookVector), 0.55)
+		end
+
+	elseif activeAttachMode == "Backpack" then
+		if h1 and not h1.Sit then h1.Sit = true end
+		local backPos = r2.Position - (r2.CFrame.LookVector * 0.95) + Vector3.new(0, 0.9, 0)
+		local goal = CFrame.lookAt(backPos, backPos + r2.CFrame.LookVector)
+		r1.CFrame = r1.CFrame:Lerp(goal, 0.6)
+
+	elseif activeAttachMode == "Doggy" then
+		local pulse = math.sin(t * 14) * 0.45
+		local doggyPos = r2.Position - (r2.CFrame.LookVector * (1.25 + pulse)) - Vector3.new(0, 0.45, 0)
+		local goal = CFrame.lookAt(doggyPos, doggyPos + r2.CFrame.LookVector)
+		r1.CFrame = r1.CFrame:Lerp(goal, 0.55)
+
+	elseif activeAttachMode == "Drag" then
+		local sway = math.cos(t * 5) * 0.6
+		local dragPos = r2.Position - (r2.CFrame.LookVector * 3.4) + (r2.CFrame.RightVector * sway) - Vector3.new(0, 0.7, 0)
+		local layCF = CFrame.lookAt(dragPos, r2.Position) * CFrame.Angles(math.rad(-75), 0, 0)
+		r1.CFrame = r1.CFrame:Lerp(layCF, 0.3)
+	end
+end)
+
+syncVisuals()
+refreshTarget(false)
+
+task.spawn(function()
+	local duration = 0.33
+	local elapsed = 0
+	while elapsed < duration do
+		local dt = RunService.RenderStepped:Wait()
+		elapsed += dt
+		local alpha = math.clamp(elapsed / duration, 0, 1)
+		local flash = math.sin(alpha * math.pi)
+		introFrame.Size = UDim2.new(0, 196 + (20 * flash), 0, 64 + (7 * flash))
+		introGlow.Transparency = math.clamp(0.75 - (0.65 * flash), 0.05, 0.9)
+		introStroke.Transparency = math.clamp(0.3 - (0.25 * flash), 0, 0.5)
+	end
+	if introFrame and introFrame.Parent then
+		introFrame:Destroy()
+	end
+	openBtn.Visible = true
+	main.Visible = true
+end)
