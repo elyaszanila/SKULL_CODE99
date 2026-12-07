@@ -102,6 +102,7 @@ I.AnchorPoint = (Vector2.new(0.5, 0.5))
 I.BackgroundColor3 = (Color3.fromRGB(10, 8, 12))
 I.BackgroundTransparency = 0.25
 I.BorderSizePixel = 0
+I.Active = true
 I.ZIndex = 2
 I.Parent = _c22
 ;(Instance.new("UICorner", I)).CornerRadius = (UDim.new(0, 10))
@@ -112,6 +113,7 @@ Q.Position = (UDim2.new(0, 5, 0, 5))
 Q.BackgroundColor3 = N
 Q.BackgroundTransparency = 0.2
 Q.BorderSizePixel = 0
+Q.Active = true
 Q.ZIndex = 3
 Q.Parent = I
 ;(Instance.new("UICorner", Q)).CornerRadius = (UDim.new(0, 8))
@@ -178,6 +180,7 @@ E2.Position = (UDim2.new(0, 5, 1, -24))
 E2.BackgroundColor3 = N
 E2.BackgroundTransparency = 0.22
 E2.BorderSizePixel = 0
+E2.Active = true
 E2.ZIndex = 3
 E2.Parent = I
 ;(Instance.new("UICorner", E2)).CornerRadius = (UDim.new(0, 7))
@@ -308,49 +311,25 @@ end)
 local _c26 = nil
 local _c27 = nil
 local _c28 = nil
-L2 = _c22.InputBegan
-L2:Connect(function(_pa1)
-  local h = _pa1
-  local L = _pa1.UserInputType == Enum.UserInputType.MouseButton1
-  local s = L
-  if not L then
-    s = h.UserInputType == Enum.UserInputType.Touch
-  end
-  if s then
+local _dragStart = function(input)
+  if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
     _c26 = true
-    _c27 = h.Position
+    _c27 = input.Position
     _c28 = _c22.Position
   end
-end)
-local o2 = function(_pa1)
-  local h = _pa1
-  local L = _pa1.UserInputType == Enum.UserInputType.MouseButton1
-  local s = L
-  if not L then
-    s = h.UserInputType == Enum.UserInputType.Touch
-  end
-  if s then
+end
+_c22.InputBegan:Connect(_dragStart)
+I.InputBegan:Connect(_dragStart)
+Q.InputBegan:Connect(_dragStart)
+E2.InputBegan:Connect(_dragStart)
+S.InputEnded:Connect(function(input)
+  if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
     _c26 = false
   end
-end
-L2 = S.InputEnded
-L2:Connect(o2)
-o2 = function(_pa1)
-  local L
-  local h = _pa1
-  local s = _c26
-  if _c26 then
-    local P = h.UserInputType == Enum.UserInputType.MouseMovement
-    L = P
-    if not P then
-      L = h.UserInputType == Enum.UserInputType.Touch
-    end
-    s = L
+end)
+S.InputChanged:Connect(function(input)
+  if _c26 and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+    local delta = input.Position - _c27
+    _c22.Position = UDim2.new(_c28.X.Scale, _c28.X.Offset + delta.X, _c28.Y.Scale, _c28.Y.Offset + delta.Y)
   end
-  if s then
-    L = h.Position - _c27
-    _c22.Position = (UDim2.new(_c28.X.Scale, _c28.X.Offset + L.X, _c28.Y.Scale, _c28.Y.Offset + L.Y))
-  end
-end
-L2 = S.InputChanged
-L2:Connect(o2)
+end)
