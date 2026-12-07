@@ -1,0 +1,1521 @@
+-- Fixed Mobile Green & Black Glass Admin UI (English / Arabic Toggle)
+-- Place inside: StarterPlayer > StarterPlayerScripts (or StarterGui) as a LocalScript
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+local Lighting = game:GetService("Lighting")
+local SoundService = game:GetService("SoundService")
+
+local player = Players.LocalPlayer or Players.PlayerAdded:Wait()
+local playerGui = player:WaitForChild("PlayerGui")
+
+-- Settings
+local MIN_VAL, MAX_VAL = 1, 1000
+local walkSpeedVal = 16
+local flySpeedVal = 60
+local jumpPowerVal = 50
+local flyOn = false
+local infJumpOn = false
+local invisibleOn = false
+local clockOn = false
+local lowGravOn = false
+local ghostSpinOn = false
+local shockwaveOn = false
+local discoFlashOn = false
+local discoDanceLightOn = false
+local fakeLagOn = false
+local magnetSpinOn = false
+local camShakeOn = false
+local rainbowPulseOn = false
+local propsPanelOpen = false
+
+-- Props toggle states
+local propAuraOn = false
+local propTrailOn = false
+local propLightOn = false
+local propBoostOn = false
+local propBombOn = false
+local propSwordOn = false
+
+local minimized = false
+local isArabic = false
+local lightingState = 0 -- 0..12
+local autoColorIndex = 1
+local autoColorAccum = 0
+
+local bodyVel, bodyGyro
+local danceTrack
+local savedTransparency = {}
+local savedGravity = Workspace.Gravity
+local savedLighting = {
+	ClockTime = Lighting.ClockTime,
+	Brightness = Lighting.Brightness,
+	Ambient = Lighting.Ambient,
+	OutdoorAmbient = Lighting.OutdoorAmbient,
+	FogEnd = Lighting.FogEnd
+}
+
+-- 4 Allowed Colors Only: Red, Blue, Green, Purple
+local FOUR_COLORS = {
+	Color3.fromRGB(239, 68, 68),   -- Red / أحمر
+	Color3.fromRGB(59, 130, 246),  -- Blue / أزرق
+	Color3.fromRGB(34, 197, 94),   -- Green / أخضر
+	Color3.fromRGB(168, 85, 247)   -- Purple / بنفسجي
+}
+
+-- Roblox Music Sound (Only for Disco Dance Lighting & Dances)
+local MUSIC_IDS = {
+	"rbxassetid://1843491734",
+	"rbxassetid://1837849285",
+	"rbxassetid://9043887091"
+}
+local musicIndex = 1
+
+local cueSound = Instance.new("Sound")
+cueSound.Name = "GlassAdminCueSound"
+cueSound.SoundId = MUSIC_IDS[musicIndex]
+cueSound.Volume = 0.85
+cueSound.Looped = true
+cueSound.Parent = playerGui
+
+local function startMusic(customId)
+	pcall(function()
+		cueSound:Stop()
+		cueSound.SoundId = customId or MUSIC_IDS[musicIndex]
+		cueSound.Volume = 0.85
+		cueSound.Looped = true
+		if not cueSound.IsLoaded then
+			cueSound.Loaded:Wait()
+		end
+		cueSound:Play()
+	end)
+end
+
+local function stopMusic()
+	pcall(function()
+		cueSound:Stop()
+	end)
+end
+
+local DANCES = {
+	{ en = " Laugh & Mock", ar = " ضحك وسخرية", id = "rbxassetid://507770818" },
+	{ en = " Breakdown", ar = " انهيار", id = "rbxassetid://10714068222" },
+	{ en = " Defeated", ar = " مهزوم", id = "rbxassetid://507770453" },
+	{ en = " Facepalm", ar = " لطمة وجه", id = "rbxassetid://10714360343" },
+	{ en = " Fast Dance 1", ar = " رقصة سريعة 1", id = "rbxassetid://507771019" },
+	{ en = " Hype Dance 2", ar = " رقصة حماس 2", id = "rbxassetid://507776043" },
+	{ en = " Groove Dance 3", ar = " رقصة إيقاع 3", id = "rbxassetid://507777268" },
+	{ en = " Cheer Wave", ar = " تلويح تشجيع", id = "rbxassetid://507770239" },
+	{ en = " Victory Cheer", ar = " هتاف النصر", id = "rbxassetid://507770677" },
+	{ en = " Slow Clap", ar = " تصفيق بطيء", id = "rbxassetid://507772104" },
+	{ en = " Salute", ar = " تحية", id = "rbxassetid://3360686498" },
+	{ en = " Flex", ar = " استعراض عضلات", id = "rbxassetid://507776666" },
+	{ en = " Meditate", ar = " تأمل", id = "rbxassetid://10714392151" },
+	{ en = " Crazy Move", ar = " حركة مجنونة", id = "rbxassetid://10714340543" },
+	{ en = " Win Celebration", ar = " احتفال الفوز", id = "rbxassetid://10714089137" },
+	{ en = " Side Eye", ar = " نظرة جانبية", id = "rbxassetid://3360692915" },
+	{ en = " Point & Laugh", ar = " إشارة وضحك", id = "rbxassetid://507770453" },
+	{ en = " Dance Move A", ar = " حركة رقصة A", id = "rbxassetid://507771019" },
+	{ en = " Dance Move B", ar = " حركة رقصة B", id = "rbxassetid://507776043" },
+	{ en = " Dance Move C", ar = " حركة رقصة C", id = "rbxassetid://507777268" },
+	{ en = " Victory Wave", ar = " تلويح النصر", id = "rbxassetid://507770239" }
+}
+
+local old = playerGui:FindFirstChild("GlassAdminDirectUI")
+if old then old:Destroy() end
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "GlassAdminDirectUI"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.Parent = playerGui
+
+-- Main Rectangular Luxury Window
+local WIN_W, WIN_H = 395, 236
+local main = Instance.new("Frame")
+main.Name = "Main"
+main.Size = UDim2.new(0, WIN_W, 0, WIN_H)
+main.Position = UDim2.new(0.5, -WIN_W / 2, 0.5, -WIN_H / 2)
+main.BackgroundColor3 = Color3.fromRGB(9, 13, 18)
+main.BackgroundTransparency = 0.1
+main.BorderSizePixel = 0
+main.Active = true
+main.Draggable = true
+main.Parent = gui
+Instance.new("UICorner", main).CornerRadius = UDim.new(0, 14)
+
+local mainGrad = Instance.new("UIGradient")
+mainGrad.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(24, 30, 42)),
+	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(10, 14, 21)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(20, 26, 38))
+})
+mainGrad.Rotation = 135
+mainGrad.Parent = main
+
+local mainStroke = Instance.new("UIStroke")
+mainStroke.Color = FOUR_COLORS[autoColorIndex]
+mainStroke.Thickness = 2.2
+mainStroke.Parent = main
+
+-- Top Bar
+local top = Instance.new("Frame")
+top.Size = UDim2.new(1, 0, 0, 34)
+top.BackgroundColor3 = Color3.fromRGB(16, 22, 32)
+top.BackgroundTransparency = 0.18
+top.BorderSizePixel = 0
+top.Parent = main
+Instance.new("UICorner", top).CornerRadius = UDim.new(0, 14)
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(0, 95, 1, 0)
+title.Position = UDim2.new(0, 12, 0, 0)
+title.BackgroundTransparency = 1
+title.Text = "Tools🔧"
+title.TextColor3 = FOUR_COLORS[autoColorIndex]
+title.Font = Enum.Font.GothamBlack
+title.TextSize = 11
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Parent = top
+
+-- Translate Toggle Button (Arabic / English)
+local langBtn = Instance.new("TextButton")
+langBtn.Size = UDim2.new(0, 68, 0, 22)
+langBtn.Position = UDim2.new(1, -126, 0.5, -11)
+langBtn.BackgroundColor3 = Color3.fromRGB(15, 21, 30)
+langBtn.Text = "🌐 عربي"
+langBtn.TextColor3 = Color3.fromRGB(235, 242, 250)
+langBtn.Font = Enum.Font.GothamBold
+langBtn.TextSize = 10
+langBtn.Parent = top
+Instance.new("UICorner", langBtn).CornerRadius = UDim.new(0, 7)
+local langStroke = Instance.new("UIStroke", langBtn)
+langStroke.Color = FOUR_COLORS[autoColorIndex]
+langStroke.Thickness = 1
+
+-- Live Clock Badge inside UI
+local clockBadge = Instance.new("TextLabel")
+clockBadge.Size = UDim2.new(0, 82, 0, 20)
+clockBadge.Position = UDim2.new(0, 102, 0.5, -10)
+clockBadge.BackgroundColor3 = Color3.fromRGB(12, 16, 24)
+clockBadge.BackgroundTransparency = 0.15
+clockBadge.Text = "00:00:00"
+clockBadge.TextColor3 = Color3.fromRGB(220, 232, 245)
+clockBadge.Font = Enum.Font.GothamBold
+clockBadge.TextSize = 10
+clockBadge.Visible = false
+clockBadge.Parent = top
+Instance.new("UICorner", clockBadge).CornerRadius = UDim.new(0, 7)
+local clkStroke = Instance.new("UIStroke", clockBadge)
+clkStroke.Color = FOUR_COLORS[autoColorIndex]
+clkStroke.Thickness = 1
+
+local minBtn = Instance.new("TextButton")
+minBtn.Size = UDim2.new(0, 24, 0, 24)
+minBtn.Position = UDim2.new(1, -54, 0.5, -12)
+minBtn.BackgroundColor3 = Color3.fromRGB(15, 22, 32)
+minBtn.Text = "-"
+minBtn.TextColor3 = Color3.fromRGB(220, 240, 255)
+minBtn.Font = Enum.Font.GothamBold
+minBtn.TextSize = 14
+minBtn.Parent = top
+Instance.new("UICorner", minBtn).CornerRadius = UDim.new(0, 7)
+
+local closeBtn = Instance.new("TextButton")
+closeBtn.Size = UDim2.new(0, 24, 0, 24)
+closeBtn.Position = UDim2.new(1, -27, 0.5, -12)
+closeBtn.BackgroundColor3 = Color3.fromRGB(48, 16, 22)
+closeBtn.Text = "X"
+closeBtn.TextColor3 = Color3.fromRGB(248, 113, 113)
+closeBtn.Font = Enum.Font.GothamBold
+closeBtn.TextSize = 11
+closeBtn.Parent = top
+Instance.new("UICorner", closeBtn).CornerRadius = UDim.new(0, 7)
+
+-- Content Area inside Main Rectangle
+local content = Instance.new("Frame")
+content.Size = UDim2.new(1, -16, 1, -44)
+content.Position = UDim2.new(0, 8, 0, 39)
+content.BackgroundTransparency = 1
+content.Parent = main
+
+-- 5 Squares Hub Frame (Default View Inside Main Rectangle)
+local hubFrame = Instance.new("Frame")
+hubFrame.Name = "FiveBoxesHub"
+hubFrame.Size = UDim2.new(1, 0, 1, 0)
+hubFrame.BackgroundTransparency = 1
+hubFrame.Visible = true
+hubFrame.Parent = content
+
+-- Sub-Page Container (Shown When Any of the 5 Boxes Is Clicked)
+local subPageFrame = Instance.new("Frame")
+subPageFrame.Name = "SubPageContainer"
+subPageFrame.Size = UDim2.new(1, 0, 1, 0)
+subPageFrame.BackgroundTransparency = 1
+subPageFrame.Visible = false
+subPageFrame.Parent = content
+
+-- Top Back Arrow Bar Inside Sub-Page
+local backBar = Instance.new("Frame")
+backBar.Size = UDim2.new(1, 0, 0, 28)
+backBar.Position = UDim2.new(0, 0, 0, 0)
+backBar.BackgroundColor3 = Color3.fromRGB(14, 20, 30)
+backBar.BackgroundTransparency = 0.2
+backBar.BorderSizePixel = 0
+backBar.Parent = subPageFrame
+Instance.new("UICorner", backBar).CornerRadius = UDim.new(0, 8)
+local backStroke = Instance.new("UIStroke", backBar)
+backStroke.Color = FOUR_COLORS[autoColorIndex]
+backStroke.Thickness = 1
+
+local backArrowBtn = Instance.new("TextButton")
+backArrowBtn.Name = "BackArrow"
+backArrowBtn.Size = UDim2.new(0, 34, 0, 22)
+backArrowBtn.Position = UDim2.new(0, 3, 0.5, -11)
+backArrowBtn.BackgroundColor3 = Color3.fromRGB(22, 32, 48)
+backArrowBtn.Text = "←"
+backArrowBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+backArrowBtn.Font = Enum.Font.GothamBlack
+backArrowBtn.TextSize = 14
+backArrowBtn.Parent = backBar
+Instance.new("UICorner", backArrowBtn).CornerRadius = UDim.new(0, 6)
+
+local subPageTitle = Instance.new("TextLabel")
+subPageTitle.Size = UDim2.new(1, -46, 1, 0)
+subPageTitle.Position = UDim2.new(0, 42, 0, 0)
+subPageTitle.BackgroundTransparency = 1
+subPageTitle.Text = "Flight & Speed"
+subPageTitle.TextColor3 = Color3.fromRGB(235, 245, 255)
+subPageTitle.Font = Enum.Font.GothamBold
+subPageTitle.TextSize = 11
+subPageTitle.TextXAlignment = Enum.TextXAlignment.Left
+subPageTitle.Parent = backBar
+
+local subBody = Instance.new("Frame")
+subBody.Size = UDim2.new(1, 0, 1, -32)
+subBody.Position = UDim2.new(0, 0, 0, 32)
+subBody.BackgroundTransparency = 1
+subBody.Parent = subPageFrame
+
+local pMove = Instance.new("ScrollingFrame")
+pMove.Size = UDim2.new(1, 0, 1, 0)
+pMove.BackgroundTransparency = 1
+pMove.BorderSizePixel = 0
+pMove.ScrollBarThickness = 3
+pMove.ScrollBarImageColor3 = FOUR_COLORS[autoColorIndex]
+pMove.CanvasSize = UDim2.new(0, 0, 0, 565)
+pMove.Visible = false
+pMove.Parent = subBody
+
+local pDances = Instance.new("ScrollingFrame")
+pDances.Size = UDim2.new(1, 0, 1, 0)
+pDances.BackgroundTransparency = 1
+pDances.BorderSizePixel = 0
+pDances.ScrollBarThickness = 3
+pDances.ScrollBarImageColor3 = FOUR_COLORS[autoColorIndex]
+pDances.CanvasSize = UDim2.new(0, 0, 0, (#DANCES + 3) * 32 + 16)
+pDances.Visible = false
+pDances.Parent = subBody
+
+local pExplode = Instance.new("ScrollingFrame")
+pExplode.Size = UDim2.new(1, 0, 1, 0)
+pExplode.BackgroundTransparency = 1
+pExplode.BorderSizePixel = 0
+pExplode.ScrollBarThickness = 3
+pExplode.ScrollBarImageColor3 = FOUR_COLORS[autoColorIndex]
+pExplode.CanvasSize = UDim2.new(0, 0, 0, 120)
+pExplode.Visible = false
+pExplode.Parent = subBody
+
+local pLighting = Instance.new("ScrollingFrame")
+pLighting.Size = UDim2.new(1, 0, 1, 0)
+pLighting.BackgroundTransparency = 1
+pLighting.BorderSizePixel = 0
+pLighting.ScrollBarThickness = 3
+pLighting.ScrollBarImageColor3 = FOUR_COLORS[autoColorIndex]
+pLighting.CanvasSize = UDim2.new(0, 0, 0, 515)
+pLighting.Visible = false
+pLighting.Parent = subBody
+
+local pProps = Instance.new("ScrollingFrame")
+pProps.Size = UDim2.new(1, 0, 1, 0)
+pProps.BackgroundTransparency = 1
+pProps.BorderSizePixel = 0
+pProps.ScrollBarThickness = 3
+pProps.ScrollBarImageColor3 = FOUR_COLORS[autoColorIndex]
+pProps.CanvasSize = UDim2.new(0, 0, 0, 200)
+pProps.Visible = false
+pProps.Parent = subBody
+
+local currentBoxInfo = nil
+
+local function openBoxPage(info)
+	currentBoxInfo = info
+	hubFrame.Visible = false
+	subPageFrame.Visible = true
+	pMove.Visible = (info.key == "move")
+	pDances.Visible = (info.key == "dances")
+	pExplode.Visible = (info.key == "explode")
+	pLighting.Visible = (info.key == "lighting")
+	pProps.Visible = (info.key == "props")
+	subPageTitle.Text = isArabic and info.ar or info.en
+end
+
+local function returnToFiveBoxes()
+	currentBoxInfo = nil
+	subPageFrame.Visible = false
+	hubFrame.Visible = true
+end
+
+backArrowBtn.MouseButton1Click:Connect(returnToFiveBoxes)
+
+local boxItems = {}
+local function makeFiveBox(index, key, enText, arText)
+	local b = Instance.new("TextButton")
+	b.Name = "Box_" .. key
+	b.Size = UDim2.new(0, 68, 0, 68)
+	if index <= 3 then
+		local startX = 68
+		b.Position = UDim2.new(0, startX + (index - 1) * 78, 0, 8)
+	else
+		local row2Index = index - 3
+		local startX = 107
+		b.Position = UDim2.new(0, startX + (row2Index - 1) * 78, 0, 86)
+	end
+	b.BackgroundColor3 = Color3.fromRGB(16, 23, 35)
+	b.BackgroundTransparency = 0.16
+	b.TextColor3 = Color3.fromRGB(245, 250, 255)
+	b.Font = Enum.Font.GothamBold
+	b.TextSize = 10
+	b.TextWrapped = true
+	b.Text = enText
+	b.Parent = hubFrame
+	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 10)
+	local s = Instance.new("UIStroke", b)
+	s.Color = FOUR_COLORS[autoColorIndex]
+	s.Thickness = 1.4
+
+	local item = { btn = b, stroke = s, key = key, en = enText, ar = arText }
+	b.MouseButton1Click:Connect(function()
+		openBoxPage(item)
+	end)
+	table.insert(boxItems, item)
+	return b
+end
+
+makeFiveBox(1, "move", "✈️ Fly &\nSpeed", "✈️ طيران\nوسرعة")
+makeFiveBox(2, "dances", "💃 Dances\n(21)", "💃 رقصات\n(21)")
+makeFiveBox(3, "explode", "💥 Explode\n& Kick", "💥 تفجير\nوطرد")
+makeFiveBox(4, "lighting", "💡 Lighting\nModes", "💡 أوضاع\nالإضاءة")
+makeFiveBox(5, "props", "📦 Props\nTools", "📦 أدوات\nالأغراض")
+
+-- Welcome Message
+local welcomeMsg = Instance.new("TextLabel")
+welcomeMsg.Size = UDim2.new(0, 240, 0, 36)
+welcomeMsg.Position = UDim2.new(0.5, -120, 0, 16)
+welcomeMsg.BackgroundColor3 = Color3.fromRGB(12, 18, 28)
+welcomeMsg.TextColor3 = Color3.fromRGB(230, 240, 255)
+welcomeMsg.Font = Enum.Font.GothamBold
+welcomeMsg.TextSize = 11
+welcomeMsg.Text = ""
+welcomeMsg.Visible = false
+welcomeMsg.Parent = gui
+Instance.new("UICorner", welcomeMsg).CornerRadius = UDim.new(0, 9)
+local ws = Instance.new("UIStroke", welcomeMsg)
+ws.Color = FOUR_COLORS[autoColorIndex]
+ws.Thickness = 1.3
+
+local sliderItems = {}
+local function addNumRow(parent, yPos, enLabel, arLabel, initVal, callback)
+	local row = Instance.new("Frame")
+	row.Size = UDim2.new(1, -6, 0, 44)
+	row.Position = UDim2.new(0, 2, 0, yPos)
+	row.BackgroundColor3 = Color3.fromRGB(14, 20, 30)
+	row.BackgroundTransparency = 0.18
+	row.BorderSizePixel = 0
+	row.Parent = parent
+	Instance.new("UICorner", row).CornerRadius = UDim.new(0, 8)
+
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.new(0.62, 0, 0, 18)
+	lbl.Position = UDim2.new(0, 6, 0, 2)
+	lbl.BackgroundTransparency = 1
+	lbl.Text = enLabel
+	lbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+	lbl.Font = Enum.Font.GothamBold
+	lbl.TextSize = 10
+	lbl.TextXAlignment = Enum.TextXAlignment.Left
+	lbl.Parent = row
+
+	local box = Instance.new("TextBox")
+	box.Size = UDim2.new(0, 46, 0, 18)
+	box.Position = UDim2.new(1, -50, 0, 2)
+	box.BackgroundColor3 = Color3.fromRGB(8, 12, 18)
+	box.Text = tostring(initVal)
+	box.TextColor3 = FOUR_COLORS[autoColorIndex]
+	box.Font = Enum.Font.GothamBold
+	box.TextSize = 10
+	box.ClearTextOnFocus = false
+	box.Parent = row
+	Instance.new("UICorner", box).CornerRadius = UDim.new(0, 5)
+
+	local bar = Instance.new("Frame")
+	bar.Size = UDim2.new(1, -12, 0, 5)
+	bar.Position = UDim2.new(0, 6, 0, 29)
+	bar.BackgroundColor3 = Color3.fromRGB(26, 36, 52)
+	bar.BorderSizePixel = 0
+	bar.Parent = row
+
+	local fill = Instance.new("Frame")
+	fill.Size = UDim2.new((initVal - MIN_VAL) / (MAX_VAL - MIN_VAL), 0, 1, 0)
+	fill.BackgroundColor3 = FOUR_COLORS[autoColorIndex]
+	fill.BorderSizePixel = 0
+	fill.Parent = bar
+
+	local function applyNum(v)
+		local n = math.clamp(math.floor((tonumber(v) or MIN_VAL) + 0.5), MIN_VAL, MAX_VAL)
+		box.Text = tostring(n)
+		fill.Size = UDim2.new((n - MIN_VAL) / (MAX_VAL - MIN_VAL), 0, 1, 0)
+		callback(n)
+	end
+
+	local dragging = false
+	bar.InputBegan:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			local r = math.clamp((inp.Position.X - bar.AbsolutePosition.X) / bar.AbsoluteSize.X, 0, 1)
+			applyNum(MIN_VAL + r * (MAX_VAL - MIN_VAL))
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(inp)
+		if dragging and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then
+			local r = math.clamp((inp.Position.X - bar.AbsolutePosition.X) / bar.AbsoluteSize.X, 0, 1)
+			applyNum(MIN_VAL + r * (MAX_VAL - MIN_VAL))
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			dragging = false
+		end
+	end)
+	box.FocusLost:Connect(function() applyNum(box.Text) end)
+
+	table.insert(sliderItems, { lbl = lbl, box = box, fill = fill, en = enLabel, ar = arLabel })
+end
+
+local buttonItems = {}
+local function makeBtn(parent, yPos, enText, arText, col, fn, stateGetter)
+	local b = Instance.new("TextButton")
+	b.Size = UDim2.new(1, -6, 0, 27)
+	b.Position = UDim2.new(0, 2, 0, yPos)
+	b.BackgroundColor3 = col
+	b.BackgroundTransparency = 0.18
+	b.TextColor3 = Color3.fromRGB(255, 255, 255)
+	b.Font = Enum.Font.GothamBold
+	b.TextSize = 10
+	b.Text = enText
+	b.Parent = parent
+	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 7)
+	local st = Instance.new("UIStroke", b)
+	st.Color = FOUR_COLORS[autoColorIndex]
+	st.Thickness = 0.9
+	st.Transparency = 0.3
+	b.MouseButton1Click:Connect(fn)
+	table.insert(buttonItems, { btn = b, stroke = st, en = enText, ar = arText, stateGetter = stateGetter })
+	return b
+end
+
+local function paintScriptTheme(col)
+	mainStroke.Color = col
+	backStroke.Color = col
+	langStroke.Color = col
+	clkStroke.Color = col
+	ws.Color = col
+	title.TextColor3 = col
+	top.BackgroundColor3 = col:Lerp(Color3.fromRGB(11, 15, 22), 0.78)
+	pMove.ScrollBarImageColor3 = col
+	pDances.ScrollBarImageColor3 = col
+	pExplode.ScrollBarImageColor3 = col
+	pLighting.ScrollBarImageColor3 = col
+	pProps.ScrollBarImageColor3 = col
+
+	for _, boxItem in ipairs(boxItems) do
+		boxItem.stroke.Color = col
+		boxItem.btn.BackgroundColor3 = col:Lerp(Color3.fromRGB(14, 20, 30), 0.76)
+	end
+	for _, slItem in ipairs(sliderItems) do
+		slItem.box.TextColor3 = col
+		slItem.fill.BackgroundColor3 = col
+	end
+	for _, bItem in ipairs(buttonItems) do
+		if bItem.stroke then
+			bItem.stroke.Color = col
+		end
+	end
+end
+
+local function applyLightingMode(mode)
+	lightingState = mode
+	if mode == 1 then
+		Lighting.ClockTime = 0
+		Lighting.Brightness = 0.3
+		Lighting.Ambient = Color3.fromRGB(20, 25, 35)
+		Lighting.OutdoorAmbient = Color3.fromRGB(15, 20, 30)
+	elseif mode == 2 then
+		Lighting.ClockTime = 14
+		Lighting.Brightness = 3.2
+		Lighting.Ambient = Color3.fromRGB(160, 175, 165)
+		Lighting.OutdoorAmbient = Color3.fromRGB(180, 195, 185)
+	elseif mode == 3 then
+		Lighting.ClockTime = 19.5
+		Lighting.Brightness = 1.4
+		Lighting.Ambient = Color3.fromRGB(120, 20, 25)
+		Lighting.OutdoorAmbient = Color3.fromRGB(150, 25, 30)
+	elseif mode == 4 then
+		Lighting.ClockTime = 12
+		Lighting.Brightness = 1.8
+		Lighting.Ambient = Color3.fromRGB(25, 110, 55)
+		Lighting.OutdoorAmbient = Color3.fromRGB(35, 145, 70)
+	elseif mode == 5 then
+		Lighting.ClockTime = 6.5
+		Lighting.Brightness = 1.6
+		Lighting.Ambient = Color3.fromRGB(125, 145, 175)
+		Lighting.OutdoorAmbient = Color3.fromRGB(155, 175, 205)
+	elseif mode == 6 then
+		Lighting.ClockTime = 18.25
+		Lighting.Brightness = 2.1
+		Lighting.Ambient = Color3.fromRGB(165, 105, 55)
+		Lighting.OutdoorAmbient = Color3.fromRGB(215, 130, 65)
+	elseif mode == 7 then
+		Lighting.ClockTime = 0.5
+		Lighting.Brightness = 0.15
+		Lighting.Ambient = Color3.fromRGB(12, 16, 26)
+		Lighting.OutdoorAmbient = Color3.fromRGB(10, 14, 24)
+	elseif mode == 8 then
+		Lighting.ClockTime = 22
+		Lighting.Brightness = 1.9
+		Lighting.Ambient = Color3.fromRGB(35, 130, 140)
+		Lighting.OutdoorAmbient = Color3.fromRGB(50, 175, 165)
+	elseif mode == 9 then
+		Lighting.ClockTime = 16.5
+		Lighting.Brightness = 2.0
+		Lighting.Ambient = Color3.fromRGB(150, 115, 55)
+		Lighting.OutdoorAmbient = Color3.fromRGB(190, 145, 70)
+	elseif mode == 10 then
+		Lighting.ClockTime = 9
+		Lighting.Brightness = 2.3
+		Lighting.Ambient = Color3.fromRGB(115, 155, 185)
+		Lighting.OutdoorAmbient = Color3.fromRGB(145, 190, 220)
+	elseif mode == 11 then
+		Lighting.ClockTime = 1.5
+		Lighting.Brightness = 1.1
+		Lighting.Ambient = Color3.fromRGB(115, 15, 20)
+		Lighting.OutdoorAmbient = Color3.fromRGB(140, 20, 25)
+	elseif mode == 12 then
+		Lighting.ClockTime = 12.5
+		Lighting.Brightness = 4.2
+		Lighting.Ambient = Color3.fromRGB(210, 215, 210)
+		Lighting.OutdoorAmbient = Color3.fromRGB(235, 240, 235)
+	else
+		Lighting.ClockTime = savedLighting.ClockTime
+		Lighting.Brightness = savedLighting.Brightness
+		Lighting.Ambient = savedLighting.Ambient
+		Lighting.OutdoorAmbient = savedLighting.OutdoorAmbient
+		Lighting.FogEnd = savedLighting.FogEnd
+	end
+end
+
+local function refreshLanguage()
+	if isArabic then
+		langBtn.Text = "🌐 English"
+		title.Text = "أدوات🔧"
+	else
+		langBtn.Text = "🌐 عربي"
+		title.Text = "Tools🔧"
+	end
+
+	if currentBoxInfo then
+		subPageTitle.Text = isArabic and currentBoxInfo.ar or currentBoxInfo.en
+	end
+
+	for _, item in ipairs(boxItems) do
+		item.btn.Text = isArabic and item.ar or item.en
+	end
+
+	for _, item in ipairs(sliderItems) do
+		item.lbl.Text = isArabic and item.ar or item.en
+	end
+
+	for _, item in ipairs(buttonItems) do
+		if item.stateGetter then
+			local active = item.stateGetter()
+			if isArabic then
+				item.btn.Text = item.ar .. (active and ": تشغيل" or ": إيقاف")
+			else
+				item.btn.Text = item.en .. (active and ": ON" or ": OFF")
+			end
+		else
+			item.btn.Text = isArabic and item.ar or item.en
+		end
+	end
+end
+
+langBtn.MouseButton1Click:Connect(function()
+	isArabic = not isArabic
+	refreshLanguage()
+end)
+
+local function setCharacterInvisible(state)
+	local char = player.Character
+	if not char then return end
+	if state then
+		savedTransparency = {}
+		for _, obj in ipairs(char:GetDescendants()) do
+			if obj:IsA("BasePart") or obj:IsA("Decal") then
+				savedTransparency[obj] = obj.Transparency
+				obj.Transparency = 1
+			elseif obj:IsA("BillboardGui") or obj:IsA("SurfaceGui") then
+				savedTransparency[obj] = obj.Enabled
+				obj.Enabled = false
+			end
+		end
+	else
+		for obj, val in pairs(savedTransparency) do
+			if obj and obj.Parent then
+				pcall(function()
+					if obj:IsA("BasePart") or obj:IsA("Decal") then
+						obj.Transparency = val
+					elseif obj:IsA("BillboardGui") or obj:IsA("SurfaceGui") then
+						obj.Enabled = val
+					end
+				end)
+			end
+		end
+		savedTransparency = {}
+	end
+end
+
+local function applyPropAura(state)
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if char then
+		local ff = char:FindFirstChild("GlassZoneShield")
+		if ff then ff:Destroy() end
+	end
+	if root then
+		local existing = root:FindFirstChild("GlassPropAura")
+		if existing then existing:Destroy() end
+	end
+	if state and char and root then
+		local ff = Instance.new("ForceField")
+		ff.Name = "GlassZoneShield"
+		ff.Visible = true
+		ff.Parent = char
+
+		local box = Instance.new("SelectionBox")
+		box.Name = "GlassPropAura"
+		box.Adornee = root
+		box.Color3 = FOUR_COLORS[2]
+		box.LineThickness = 0.06
+		box.Parent = root
+
+		if hum and hum.Health > 0 and hum.Health < hum.MaxHealth then
+			pcall(function() hum.Health = hum.MaxHealth end)
+		end
+	end
+end
+
+local function applyPropLight(state)
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if not root then return end
+	local existing = root:FindFirstChild("GlassPropLight")
+	if existing then existing:Destroy() end
+	if state then
+		local pl = Instance.new("PointLight")
+		pl.Name = "GlassPropLight"
+		pl.Color = FOUR_COLORS[2]
+		pl.Brightness = 3
+		pl.Range = 14
+		pl.Parent = root
+	end
+end
+
+local function applyPropTrail(state)
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if not root then return end
+	local existing = root:FindFirstChild("GlassPropTrail")
+	if existing then existing:Destroy() end
+	local a0 = root:FindFirstChild("GlassTrailA0")
+	local a1 = root:FindFirstChild("GlassTrailA1")
+	if a0 then a0:Destroy() end
+	if a1 then a1:Destroy() end
+	if state then
+		local att0 = Instance.new("Attachment")
+		att0.Name = "GlassTrailA0"
+		att0.Position = Vector3.new(0, 1, 0)
+		att0.Parent = root
+
+		local att1 = Instance.new("Attachment")
+		att1.Name = "GlassTrailA1"
+		att1.Position = Vector3.new(0, -1, 0)
+		att1.Parent = root
+
+		local tr = Instance.new("Trail")
+		tr.Name = "GlassPropTrail"
+		tr.Attachment0 = att0
+		tr.Attachment1 = att1
+		tr.Color = ColorSequence.new(FOUR_COLORS[4])
+		tr.Lifetime = 0.45
+		tr.Parent = root
+	end
+end
+
+local function flingTargetByBomb(targetChar, originPos)
+	local r = targetChar and targetChar:FindFirstChild("HumanoidRootPart")
+	local h = targetChar and targetChar:FindFirstChildOfClass("Humanoid")
+	if not r then return end
+
+	if h then
+		pcall(function()
+			h.Sit = false
+			h.PlatformStand = false
+			h:ChangeState(Enum.HumanoidStateType.Jumping)
+		end)
+	end
+
+	local dir = (r.Position - originPos)
+	if dir.Magnitude < 0.05 then
+		dir = Vector3.new(math.random(-1, 1), 1, math.random(-1, 1))
+	end
+	local flingVel = Vector3.new(
+		dir.Unit.X * math.random(120, 210) + math.random(-70, 70),
+		math.random(165, 250),
+		dir.Unit.Z * math.random(120, 210) + math.random(-70, 70)
+	)
+
+	pcall(function()
+		r.AssemblyLinearVelocity = flingVel
+		r.AssemblyAngularVelocity = Vector3.new(
+			math.random(-45, 45),
+			math.random(-65, 65),
+			math.random(-45, 45)
+		)
+
+		local bv = Instance.new("BodyVelocity")
+		bv.Name = "BombFlingVelocity"
+		bv.MaxForce = Vector3.new(1e6, 1e6, 1e6)
+		bv.Velocity = flingVel
+		bv.Parent = r
+
+		local bav = Instance.new("BodyAngularVelocity")
+		bav.Name = "BombFlingSpin"
+		bav.MaxTorque = Vector3.new(1e6, 1e6, 1e6)
+		bav.AngularVelocity = Vector3.new(25, 45, 25)
+		bav.Parent = r
+
+		task.delay(0.18, function()
+			if bv and bv.Parent then bv:Destroy() end
+			if bav and bav.Parent then bav:Destroy() end
+		end)
+	end)
+end
+
+local function detonateBombAt(pos)
+	pcall(function()
+		local ex = Instance.new("Explosion")
+		ex.Position = pos
+		ex.BlastRadius = 18
+		ex.BlastPressure = 0
+		ex.DestroyJointRadiusPercent = 0
+		ex.Parent = Workspace
+	end)
+
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p ~= player and p.Character then
+			local r = p.Character:FindFirstChild("HumanoidRootPart")
+			if r and (r.Position - pos).Magnitude <= 22 then
+				flingTargetByBomb(p.Character, pos)
+			end
+		end
+	end
+
+	for _, desc in ipairs(Workspace:GetDescendants()) do
+		if desc:IsA("Humanoid") and desc.Parent and desc.Parent ~= player.Character then
+			local ownerPlr = Players:GetPlayerFromCharacter(desc.Parent)
+			if not ownerPlr then
+				local r = desc.Parent:FindFirstChild("HumanoidRootPart")
+				if r and (r.Position - pos).Magnitude <= 22 then
+					flingTargetByBomb(desc.Parent, pos)
+				end
+			end
+		end
+	end
+end
+
+local function applyPropBomb(state)
+	local backpack = player:FindFirstChild("Backpack")
+	local char = player.Character
+	if backpack then
+		local t1 = backpack:FindFirstChild("Bomb")
+		if t1 then t1:Destroy() end
+	end
+	if char then
+		local t2 = char:FindFirstChild("Bomb")
+		if t2 then t2:Destroy() end
+	end
+	if state and backpack then
+		local tool = Instance.new("Tool")
+		tool.Name = "Bomb"
+		tool.RequiresHandle = true
+
+		local handle = Instance.new("Part")
+		handle.Name = "Handle"
+		handle.Shape = Enum.PartType.Ball
+		handle.Size = Vector3.new(1.8, 1.8, 1.8)
+		handle.Color = Color3.fromRGB(28, 28, 32)
+		handle.Material = Enum.Material.Metal
+		handle.Parent = tool
+
+		local equipped = false
+		tool.Equipped:Connect(function()
+			equipped = true
+		end)
+		tool.Unequipped:Connect(function()
+			equipped = false
+		end)
+
+		tool.Activated:Connect(function()
+			local myChar = player.Character
+			local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
+			if not myRoot then return end
+
+			local thrown = Instance.new("Part")
+			thrown.Name = "ThrownBomb"
+			thrown.Shape = Enum.PartType.Ball
+			thrown.Size = Vector3.new(1.8, 1.8, 1.8)
+			thrown.Color = FOUR_COLORS[1]
+			thrown.Material = Enum.Material.Neon
+			thrown.CanCollide = true
+			thrown.CFrame = myRoot.CFrame * CFrame.new(0, 1.5, -3)
+			thrown.Parent = Workspace
+			thrown.AssemblyLinearVelocity = myRoot.CFrame.LookVector * 65 + Vector3.new(0, 32, 0)
+
+			local exploded = false
+			local function triggerBomb()
+				if exploded then return end
+				exploded = true
+				local pos = thrown and thrown.Parent and thrown.Position or myRoot.Position
+				if thrown and thrown.Parent then
+					thrown:Destroy()
+				end
+				detonateBombAt(pos)
+			end
+
+			thrown.Touched:Connect(function(hit)
+				if exploded or not hit or not hit.Parent then return end
+				if myChar and hit:IsDescendantOf(myChar) then return end
+				local hitChar = hit.Parent:FindFirstChildOfClass("Humanoid") and hit.Parent
+					or (hit.Parent.Parent and hit.Parent.Parent:FindFirstChildOfClass("Humanoid") and hit.Parent.Parent)
+				if hitChar and hitChar ~= myChar then
+					triggerBomb()
+				end
+			end)
+
+			task.delay(0.55, triggerBomb)
+		end)
+
+		UserInputService.InputBegan:Connect(function(inp, gpe)
+			if not gpe and equipped and propBombOn then
+				if inp.KeyCode == Enum.KeyCode.F or inp.KeyCode == Enum.KeyCode.E then
+					local myRoot = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+					if myRoot then
+						detonateBombAt(myRoot.Position)
+					end
+				end
+			end
+		end)
+
+		tool.Parent = backpack
+	end
+end
+
+local function applyPropSword(state)
+	local backpack = player:FindFirstChild("Backpack")
+	local char = player.Character
+	if backpack then
+		local s1 = backpack:FindFirstChild("Sword")
+		if s1 then s1:Destroy() end
+	end
+	if char then
+		local s2 = char:FindFirstChild("Sword")
+		if s2 then s2:Destroy() end
+	end
+	if state and backpack then
+		local tool = Instance.new("Tool")
+		tool.Name = "Sword"
+		tool.RequiresHandle = true
+
+		local handle = Instance.new("Part")
+		handle.Name = "Handle"
+		handle.Size = Vector3.new(0.28, 4.2, 0.75)
+		handle.Color = Color3.fromRGB(210, 220, 235)
+		handle.Material = Enum.Material.Metal
+		handle.Parent = tool
+
+		local guard = Instance.new("Part")
+		guard.Name = "Guard"
+		guard.Size = Vector3.new(0.45, 0.35, 1.5)
+		guard.Color = FOUR_COLORS[4]
+		guard.Material = Enum.Material.Neon
+		guard.Parent = tool
+
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = handle
+		weld.Part1 = guard
+		weld.Parent = handle
+		guard.CFrame = handle.CFrame * CFrame.new(0, -1.65, 0)
+
+		local swinging = false
+		tool.Activated:Connect(function()
+			if swinging then return end
+			swinging = true
+			local myChar = player.Character
+			local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
+			local origGrip = tool.Grip
+			tool.Grip = origGrip * CFrame.Angles(math.rad(-75), 0, 0)
+
+			if myRoot then
+				for _, p in ipairs(Players:GetPlayers()) do
+					if p ~= player and p.Character then
+						local r = p.Character:FindFirstChild("HumanoidRootPart")
+						local h = p.Character:FindFirstChildOfClass("Humanoid")
+						if r and (r.Position - myRoot.Position).Magnitude <= 9 then
+							if h then
+								pcall(function() h:ChangeState(Enum.HumanoidStateType.Jumping) end)
+							end
+							pcall(function()
+								r.AssemblyLinearVelocity = (myRoot.CFrame.LookVector * 65) + Vector3.new(0, 75, 0)
+							end)
+						end
+					end
+				end
+			end
+
+			task.delay(0.22, function()
+				if tool and tool.Parent then
+					tool.Grip = origGrip
+				end
+				swinging = false
+			end)
+		end)
+
+		tool.Parent = backpack
+	end
+end
+
+-- Props Tools Inside Props Sub-Page
+makeBtn(pProps, 2, "🛡️ Prop Aura", "🛡️ هالة الغرض", Color3.fromRGB(16, 28, 44), function()
+	propAuraOn = not propAuraOn
+	applyPropAura(propAuraOn)
+	refreshLanguage()
+end, function() return propAuraOn end)
+
+makeBtn(pProps, 34, "💡 Prop Light", "💡 إضاءة الغرض", Color3.fromRGB(16, 28, 44), function()
+	propLightOn = not propLightOn
+	applyPropLight(propLightOn)
+	refreshLanguage()
+end, function() return propLightOn end)
+
+makeBtn(pProps, 66, "✨ Prop Trail", "✨ أثر الغرض", Color3.fromRGB(16, 28, 44), function()
+	propTrailOn = not propTrailOn
+	applyPropTrail(propTrailOn)
+	refreshLanguage()
+end, function() return propTrailOn end)
+
+makeBtn(pProps, 98, "⚡ Prop Boost", "⚡ تعزيز الغرض", Color3.fromRGB(16, 28, 44), function()
+	propBoostOn = not propBoostOn
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if hum then
+		hum.WalkSpeed = propBoostOn and 36 or walkSpeedVal
+	end
+	refreshLanguage()
+end, function() return propBoostOn end)
+
+makeBtn(pProps, 130, "💣 Bomb Tool", "💣 قنبلة الشنطة", Color3.fromRGB(54, 18, 26), function()
+	propBombOn = not propBombOn
+	applyPropBomb(propBombOn)
+	refreshLanguage()
+end, function() return propBombOn end)
+
+makeBtn(pProps, 162, "⚔️ Sword Tool", "⚔️ سيف", Color3.fromRGB(28, 22, 48), function()
+	propSwordOn = not propSwordOn
+	applyPropSword(propSwordOn)
+	refreshLanguage()
+end, function() return propSwordOn end)
+
+-- 1. Flight & Speed Page
+makeBtn(pMove, 2, " Welcome Player", " ترحيب باللاعب", Color3.fromRGB(18, 28, 42), function()
+	welcomeMsg.Text = (isArabic and "أهلاً " or "Welcome ") .. player.DisplayName .. " "
+	welcomeMsg.Visible = true
+	task.delay(2.5, function() welcomeMsg.Visible = false end)
+end)
+
+addNumRow(pMove, 34, " WalkSpeed (1-1000)", " سرعة المشي (1-1000)", walkSpeedVal, function(v) walkSpeedVal = v end)
+addNumRow(pMove, 83, " Fly Speed (1-1000)", " سرعة الطيران (1-1000)", flySpeedVal, function(v) flySpeedVal = v end)
+addNumRow(pMove, 132, " JumpPower (1-1000)", " قوة القفز (1-1000)", jumpPowerVal, function(v) jumpPowerVal = v end)
+
+local flyBtn
+flyBtn = makeBtn(pMove, 182, " Fly", " طيران", Color3.fromRGB(14, 22, 34), function()
+	flyOn = not flyOn
+	refreshLanguage()
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if flyOn and root and hum then
+		if bodyVel then bodyVel:Destroy() end
+		if bodyGyro then bodyGyro:Destroy() end
+		bodyVel = Instance.new("BodyVelocity")
+		bodyVel.MaxForce = Vector3.new(1e5, 1e5, 1e5)
+		bodyVel.Parent = root
+		bodyGyro = Instance.new("BodyGyro")
+		bodyGyro.MaxTorque = Vector3.new(1e5, 1e5, 1e5)
+		bodyGyro.Parent = root
+		hum.PlatformStand = true
+	else
+		if bodyVel then bodyVel:Destroy() bodyVel = nil end
+		if bodyGyro then bodyGyro:Destroy() bodyGyro = nil end
+		if hum then hum.PlatformStand = false end
+	end
+end, function() return flyOn end)
+
+local infBtn
+infBtn = makeBtn(pMove, 214, "♾️ Inf Jump", "♾️ قفز لا نهائي", Color3.fromRGB(14, 22, 34), function()
+	infJumpOn = not infJumpOn
+	refreshLanguage()
+end, function() return infJumpOn end)
+
+local invisBtn
+invisBtn = makeBtn(pMove, 246, "👻 Invisibility", "👻 اختفاء", Color3.fromRGB(16, 26, 40), function()
+	invisibleOn = not invisibleOn
+	refreshLanguage()
+	setCharacterInvisible(invisibleOn)
+end, function() return invisibleOn end)
+
+local clockBtn
+clockBtn = makeBtn(pMove, 278, "🕒 Clock", "🕒 الساعة", Color3.fromRGB(16, 26, 40), function()
+	clockOn = not clockOn
+	refreshLanguage()
+	clockBadge.Visible = clockOn
+end, function() return clockOn end)
+
+local ghostSpinBtn
+ghostSpinBtn = makeBtn(pMove, 310, "🌀 Surprise Ghost Spin", "🌀 دوران شبح مفاجئ", Color3.fromRGB(18, 28, 42), function()
+	ghostSpinOn = not ghostSpinOn
+	refreshLanguage()
+end, function() return ghostSpinOn end)
+
+local shockwaveBtn
+shockwaveBtn = makeBtn(pMove, 342, "⚡ Shockwave Pulse", "⚡ موجة صدمة رياكشن", Color3.fromRGB(20, 30, 46), function()
+	shockwaveOn = not shockwaveOn
+	refreshLanguage()
+end, function() return shockwaveOn end)
+
+local discoFlashBtn
+discoFlashBtn = makeBtn(pMove, 374, "🪩 Disco Flash", "🪩 فلاش رياكشن ديسكو", Color3.fromRGB(20, 30, 46), function()
+	discoFlashOn = not discoFlashOn
+	if not discoFlashOn then
+		paintScriptTheme(FOUR_COLORS[autoColorIndex])
+	end
+	refreshLanguage()
+end, function() return discoFlashOn end)
+
+local fakeLagBtn
+fakeLagBtn = makeBtn(pMove, 406, "📡 Fake Lag Glitch", "📡 لاغ وهمي مضحك", Color3.fromRGB(18, 28, 42), function()
+	fakeLagOn = not fakeLagOn
+	if not fakeLagOn then
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if root then root.Anchored = false end
+	end
+	refreshLanguage()
+end, function() return fakeLagOn end)
+
+local gravBtn
+gravBtn = makeBtn(pMove, 438, "🌙 Low Gravity", "🌙 جاذبية خفيفة", Color3.fromRGB(16, 26, 40), function()
+	lowGravOn = not lowGravOn
+	refreshLanguage()
+	Workspace.Gravity = lowGravOn and 35 or savedGravity
+end, function() return lowGravOn end)
+
+local magnetSpinBtn
+magnetSpinBtn = makeBtn(pMove, 470, "🌪️ Magnet Spin", "🌪️ دوامة مغناطيسية", Color3.fromRGB(20, 30, 46), function()
+	magnetSpinOn = not magnetSpinOn
+	refreshLanguage()
+end, function() return magnetSpinOn end)
+
+local camShakeBtn
+camShakeBtn = makeBtn(pMove, 502, "📷 Camera Shake", "📷 اهتزاز الكاميرا", Color3.fromRGB(18, 28, 42), function()
+	camShakeOn = not camShakeOn
+	refreshLanguage()
+end, function() return camShakeOn end)
+
+local rainbowPulseBtn
+rainbowPulseBtn = makeBtn(pMove, 534, "🌈 Rainbow Pulse", "🌈 نبضة ألوان سريعة", Color3.fromRGB(20, 30, 46), function()
+	rainbowPulseOn = not rainbowPulseOn
+	if not rainbowPulseOn then
+		paintScriptTheme(FOUR_COLORS[autoColorIndex])
+	end
+	refreshLanguage()
+end, function() return rainbowPulseOn end)
+
+-- 2. Dances (21) + Dedicated Working Dance Button + Music
+local selectedDanceId = DANCES[5].id
+
+local function stopDance()
+	stopMusic()
+	if danceTrack then
+		pcall(function() danceTrack:Stop(0.1) end)
+		pcall(function() danceTrack:Destroy() end)
+		danceTrack = nil
+	end
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if hum then
+		for _, t in ipairs(hum:GetPlayingAnimationTracks()) do
+			if t.Name == "GlassAdminDanceTrack" then
+				pcall(function() t:Stop(0.1) end)
+				pcall(function() t:Destroy() end)
+			end
+		end
+	end
+end
+
+local function playAnim(id)
+	selectedDanceId = id
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not hum then return end
+
+	stopDance()
+	startMusic(MUSIC_IDS[musicIndex])
+
+	local animator = hum:FindFirstChildOfClass("Animator")
+	if not animator then
+		animator = Instance.new("Animator")
+		animator.Parent = hum
+	end
+
+	for _, t in ipairs(animator:GetPlayingAnimationTracks()) do
+		pcall(function() t:Stop(0.05) end)
+	end
+
+	local anim = Instance.new("Animation")
+	anim.Name = "GlassAdminDanceAnim"
+	anim.AnimationId = id
+
+	local ok, track = pcall(function()
+		return animator:LoadAnimation(anim)
+	end)
+	if not ok or not track then
+		ok, track = pcall(function()
+			return hum:LoadAnimation(anim)
+		end)
+	end
+
+	if ok and track then
+		track.Name = "GlassAdminDanceTrack"
+		track.Priority = Enum.AnimationPriority.Action
+		track.Looped = true
+		pcall(function()
+			track:Play(0.1, 1, 1)
+		end)
+		danceTrack = track
+	end
+	anim:Destroy()
+end
+
+-- Dedicated Dance Trigger Button right at the top of Dances page
+makeBtn(pDances, 2, "💃 Dance Now (Play)", "💃 زر الرقص (تشغيل)", Color3.fromRGB(24, 42, 32), function()
+	playAnim(selectedDanceId)
+end)
+
+makeBtn(pDances, 34, "⏹ Stop Dance", "⏹ إيقاف الرقصة", Color3.fromRGB(48, 18, 24), stopDance)
+
+local y = 66
+for _, d in ipairs(DANCES) do
+	makeBtn(pDances, y, d.en, d.ar, Color3.fromRGB(16, 24, 38), function()
+		playAnim(d.id)
+	end)
+	y += 31
+end
+
+-- 3. Explode & Kick
+makeBtn(pExplode, 6, " Explode Others", " تفجير الآخرين", Color3.fromRGB(20, 32, 46), function()
+	local ev = ReplicatedStorage:FindFirstChild("ExplodeOthersEvent")
+	if ev and ev:IsA("RemoteEvent") then
+		pcall(function() ev:FireServer() end)
+	end
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p ~= player and p.Character then
+			local r = p.Character:FindFirstChild("HumanoidRootPart")
+			local h = p.Character:FindFirstChildOfClass("Humanoid")
+			if r then
+				pcall(function()
+					local ex = Instance.new("Explosion")
+					ex.Position = r.Position
+					ex.BlastRadius = 8
+					ex.DestroyJointRadiusPercent = 0
+					ex.Parent = workspace
+				end)
+			end
+			if h then
+				pcall(function() h.Health = 0 end)
+			end
+		end
+	end
+end)
+
+makeBtn(pExplode, 38, "Kick All", "طرد الجميع", Color3.fromRGB(22, 34, 48), function()
+	pcall(function()
+		player:Kick("LOOOOOL You gay")
+	end)
+end)
+
+-- 4. Lighting Modes (Original 3 + 10 Realistic Modes + Disco Dance Lighting at Night with Music)
+makeBtn(pLighting, 6, "🌑 Night Lighting", "🌑 إضاءة ليلية", Color3.fromRGB(15, 22, 34), function()
+	applyLightingMode(1)
+end)
+
+makeBtn(pLighting, 38, "☀️ Bright Day Lighting", "☀️ إضاءة نهار مشرقة", Color3.fromRGB(18, 28, 42), function()
+	applyLightingMode(2)
+end)
+
+makeBtn(pLighting, 70, "🔄 Default Lighting", "🔄 الإضاءة الافتراضية", Color3.fromRGB(16, 25, 38), function()
+	applyLightingMode(0)
+end)
+
+makeBtn(pLighting, 102, "🔴 Crimson Red", "🔴 إضاءة حمراء واقعية", Color3.fromRGB(48, 18, 24), function()
+	applyLightingMode(3)
+end)
+
+makeBtn(pLighting, 134, "🟢 Emerald Green", "🟢 إضاءة خضراء واقعية", Color3.fromRGB(16, 38, 28), function()
+	applyLightingMode(4)
+end)
+
+makeBtn(pLighting, 166, "🌅 Early Morning", "🌅 إضاءة صباح باكر", Color3.fromRGB(18, 30, 42), function()
+	applyLightingMode(5)
+end)
+
+makeBtn(pLighting, 198, "🌇 Golden Sunset", "🌇 إضاءة غروب ذهبي", Color3.fromRGB(52, 32, 18), function()
+	applyLightingMode(6)
+end)
+
+makeBtn(pLighting, 230, "🌌 Midnight Dark", "🌌 إضاءة منتصف الليل", Color3.fromRGB(12, 18, 30), function()
+	applyLightingMode(7)
+end)
+
+makeBtn(pLighting, 262, "🟩 Cyber Neon", "🟩 إضاءة نيون واقعية", Color3.fromRGB(18, 34, 42), function()
+	applyLightingMode(8)
+end)
+
+makeBtn(pLighting, 294, "🕯️ Warm Amber", "🕯️ إضاءة كهرمانية دافئة", Color3.fromRGB(48, 34, 18), function()
+	applyLightingMode(9)
+end)
+
+makeBtn(pLighting, 326, "❄️ Arctic Frost", "❄️ إضاءة صباح قطبي", Color3.fromRGB(20, 32, 46), function()
+	applyLightingMode(10)
+end)
+
+makeBtn(pLighting, 358, "🩸 Blood Moon", "🩸 إضاءة قمر أحمر", Color3.fromRGB(46, 16, 20), function()
+	applyLightingMode(11)
+end)
+
+makeBtn(pLighting, 390, "🔆 High Noon", "🔆 إضاءة ظهيرة ساطعة", Color3.fromRGB(20, 32, 44), function()
+	applyLightingMode(12)
+end)
+
+local discoDanceLightBtn
+discoDanceLightBtn = makeBtn(pLighting, 422, "🪩 Disco Dance Light", "🪩 إضاءة ديسكو ورقص", Color3.fromRGB(22, 34, 50), function()
+	discoDanceLightOn = not discoDanceLightOn
+	if discoDanceLightOn then
+		Lighting.ClockTime = 0
+		startMusic(MUSIC_IDS[musicIndex])
+	else
+		stopMusic()
+		applyLightingMode(0)
+	end
+	refreshLanguage()
+end, function() return discoDanceLightOn end)
+
+makeBtn(pLighting, 454, "🎵 Switch Track", "🎵 تغيير الأغنية", Color3.fromRGB(16, 26, 40), function()
+	musicIndex = (musicIndex % #MUSIC_IDS) + 1
+	if discoDanceLightOn or danceTrack then
+		startMusic(MUSIC_IDS[musicIndex])
+	end
+end)
+
+paintScriptTheme(FOUR_COLORS[autoColorIndex])
+refreshLanguage()
+
+UserInputService.JumpRequest:Connect(function()
+	if infJumpOn then
+		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if hum then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
+	end
+end)
+
+local loopAccum = 0
+local spinAngle = 0
+RunService.RenderStepped:Connect(function(dt)
+	autoColorAccum += dt
+	if autoColorAccum >= 0.65 then
+		autoColorAccum = 0
+		autoColorIndex = (autoColorIndex % #FOUR_COLORS) + 1
+		paintScriptTheme(FOUR_COLORS[autoColorIndex])
+	end
+
+	if clockOn then
+		clockBadge.Text = os.date("%H:%M:%S")
+	end
+
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+
+	if hum then
+		hum.WalkSpeed = propBoostOn and 36 or walkSpeedVal
+		hum.UseJumpPower = true
+		hum.JumpPower = jumpPowerVal
+	end
+
+	if propAuraOn and char and hum and hum.Health > 0 then
+		if not char:FindFirstChild("GlassZoneShield") then
+			local ff = Instance.new("ForceField")
+			ff.Name = "GlassZoneShield"
+			ff.Visible = true
+			ff.Parent = char
+		end
+		if hum.Health < hum.MaxHealth then
+			pcall(function() hum.Health = hum.MaxHealth end)
+		end
+	end
+
+	if invisibleOn and char then
+		for _, obj in ipairs(char:GetDescendants()) do
+			if (obj:IsA("BasePart") or obj:IsA("Decal")) and obj.Transparency < 1 then
+				obj.Transparency = 1
+			end
+		end
+	end
+
+	if ghostSpinOn and root then
+		spinAngle += dt * 18
+		root.CFrame = root.CFrame * CFrame.Angles(0, dt * 18, math.sin(spinAngle) * 0.08)
+	end
+
+	if magnetSpinOn and root then
+		root.CFrame = root.CFrame * CFrame.Angles(0, dt * 14, 0)
+	end
+
+	if camShakeOn then
+		local cam = Workspace.CurrentCamera
+		if cam then
+			cam.CFrame = cam.CFrame * CFrame.new(
+				math.random(-25, 25) * 0.01,
+				math.random(-25, 25) * 0.01,
+				0
+			)
+		end
+	end
+
+	loopAccum += dt
+	if loopAccum >= 0.09 then
+		loopAccum = 0
+
+		if shockwaveOn and root then
+			pcall(function()
+				local ex = Instance.new("Explosion")
+				ex.Position = root.Position
+				ex.BlastRadius = 10
+				ex.BlastPressure = 0
+				ex.DestroyJointRadiusPercent = 0
+				ex.Parent = workspace
+			end)
+		end
+
+		if discoFlashOn then
+			local c = FOUR_COLORS[math.random(1, #FOUR_COLORS)]
+			paintScriptTheme(c)
+		end
+
+		if discoDanceLightOn then
+			Lighting.ClockTime = 0
+			local col = FOUR_COLORS[math.random(1, #FOUR_COLORS)]
+			Lighting.Ambient = col
+			Lighting.OutdoorAmbient = col
+			Lighting.Brightness = 2.6
+			if not cueSound.IsPlaying then
+				pcall(function() cueSound:Play() end)
+			end
+		end
+
+		if rainbowPulseOn then
+			local col = FOUR_COLORS[math.random(1, #FOUR_COLORS)]
+			paintScriptTheme(col)
+		end
+
+		if fakeLagOn and root then
+			root.Anchored = not root.Anchored
+			if not root.Anchored then
+				root.CFrame = root.CFrame * CFrame.new(math.random(-2, 2), math.random(0, 1), math.random(-2, 2))
+			end
+		end
+	end
+
+	if flyOn and root and hum and bodyVel and bodyGyro then
+		local cam = workspace.CurrentCamera
+		local v = 0
+		if UserInputService:IsKeyDown(Enum.KeyCode.Space) then v = 1
+		elseif UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) or UserInputService:IsKeyDown(Enum.KeyCode.C) then v = -1 end
+		bodyVel.Velocity = (hum.MoveDirection * flySpeedVal) + Vector3.new(0, v * flySpeedVal, 0)
+		if cam then bodyGyro.CFrame = cam.CFrame end
+	end
+end)
+
+minBtn.MouseButton1Click:Connect(function()
+	minimized = not minimized
+	content.Visible = not minimized
+	minBtn.Text = minimized and "+" or "-"
+	main.Size = minimized and UDim2.new(0, WIN_W, 0, 34) or UDim2.new(0, WIN_W, 0, WIN_H)
+end)
+
+closeBtn.MouseButton1Click:Connect(function()
+	if invisibleOn then
+		setCharacterInvisible(false)
+		invisibleOn = false
+	end
+	if lowGravOn then
+		Workspace.Gravity = savedGravity
+		lowGravOn = false
+	end
+	if lightingState ~= 0 or discoDanceLightOn then
+		lightingState = 0
+		discoDanceLightOn = false
+		applyLightingMode(0)
+	end
+	applyPropAura(false)
+	applyPropTrail(false)
+	applyPropLight(false)
+	applyPropBomb(false)
+	applyPropSword(false)
+	stopMusic()
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if root then root.Anchored = false end
+	stopDance()
+	gui:Destroy()
+end)
