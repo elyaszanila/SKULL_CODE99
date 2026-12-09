@@ -23,13 +23,13 @@ r.Name = "VIPER_X_HubMenu"
 r.ResetOnSpawn = false
 r.IgnoreGuiInset = true
 r.Parent = O
-local _c18 = (Color3.fromRGB(255, 28, 48))
-local _c19 = (Color3.fromRGB(215, 18, 36))
-Y = Color3.fromRGB(130, 8, 18)
-c = Color3.fromRGB(48, 5, 10)
-q = Color3.fromRGB(14, 12, 16)
-local N = Color3.fromRGB(20, 14, 18)
-local K = Color3.fromRGB(48, 44, 52)
+local _c18 = (Color3.fromRGB(168, 12, 26))
+local _c19 = (Color3.fromRGB(132, 8, 20))
+Y = Color3.fromRGB(78, 4, 11)
+c = Color3.fromRGB(28, 2, 5)
+q = Color3.fromRGB(11, 9, 13)
+local N = Color3.fromRGB(16, 10, 14)
+local K = Color3.fromRGB(38, 34, 42)
 local _c20 = function(_pa1, _pa2, E, a)
   local h = _pa1
   local l = E
@@ -82,7 +82,7 @@ _c22.ClipsDescendants = false
 _c22.Parent = r
 ;(Instance.new("UICorner", _c22)).CornerRadius = (UDim.new(0, 12))
 _c20(_c22, _c18, 2.4, 0.04)
-J(_c22, Color3.fromRGB(38, 10, 16), q, 135)
+J(_c22, Color3.fromRGB(24, 5, 9), q, 135)
 if b ~= "" then
   I = Instance.new("ImageLabel")
   I.Name = "CustomArtBg"
@@ -99,7 +99,7 @@ I = Instance.new("Frame")
 I.Size = (UDim2.new(1, -14, 1, -14))
 I.Position = (UDim2.new(0.5, 0, 0.5, 0))
 I.AnchorPoint = (Vector2.new(0.5, 0.5))
-I.BackgroundColor3 = (Color3.fromRGB(10, 8, 12))
+I.BackgroundColor3 = (Color3.fromRGB(9, 7, 11))
 I.BackgroundTransparency = 0.25
 I.BorderSizePixel = 0
 I.Active = true
@@ -118,7 +118,7 @@ Q.ZIndex = 3
 Q.Parent = I
 ;(Instance.new("UICorner", Q)).CornerRadius = (UDim.new(0, 8))
 _c20(Q, _c19, 1.5, 0.15)
-J(Q, Color3.fromRGB(55, 10, 16), N, 90)
+J(Q, Color3.fromRGB(34, 5, 9), N, 90)
 local R2 = Instance.new("TextLabel")
 R2.Size = (UDim2.new(0, 18, 0, 12))
 R2.Position = (UDim2.new(0.45, -9, 0, -5))
@@ -190,7 +190,7 @@ _c23.Size = (UDim2.new(1, -10, 1, 0))
 _c23.Position = (UDim2.new(0, 5, 0, 0))
 _c23.BackgroundTransparency = 1
 _c23.RichText = true
-_c23.Text = "<font color=\"#FF1C30\">\226\153\155 SKULL-CODE99</font>   <font color=\"#F2ECEE\">\216\170\217\133 \216\170\217\129\216\185\217\138\217\132</font>"
+_c23.Text = "<font color=\"#A80C1A\">\226\153\155 SKULL-CODE99</font>   <font color=\"#F2ECEE\">\216\170\217\133 \216\170\217\129\216\185\217\138\217\132</font>"
 _c23.TextSize = 9
 _c23.Font = Enum.Font.GothamBlack
 _c23.ZIndex = 4
@@ -201,7 +201,7 @@ local _c24 = function(_pa1, _pa2, E)
   local s = "Text"
   local P = string.format
   local b = _c23
-  local S = "<font color=\"#FF1C30\">\226\153\155 %s</font>   <font color=\"%s\">%s</font>"
+  local S = "<font color=\"#A80C1A\">\226\153\155 %s</font>   <font color=\"%s\">%s</font>"
   local O = E
   if not E then
     O = "#F2ECEE"
@@ -211,7 +211,7 @@ end
 local _c25 = function(_pa1, _pa2)
   local _c38 = _pa1
   local _c37 = _pa2
-  _c24(_c38.name, "\216\172\216\167\216\177\217\138 \216\167\217\132\216\170\216\180\216\186\217\138\217\132...", "#FF4D5E")
+  _c24(_c38.name, "\216\172\216\167\216\177\217\138 \216\167\217\132\216\170\216\180\216\186\217\138\217\132...", "#C42334")
   _c20(_c37, _c18, 2.2, 0.02)
   task.spawn(function()
   local l = {pcall(function()
@@ -226,7 +226,7 @@ end)}
   if l[1] then
     _c24(_c38.name, "\216\170\217\133 \216\170\217\129\216\185\217\138\217\132", "#7CFF9E")
   else
-    _c24(_c38.name, "\216\174\216\183\216\163 \216\168\216\167\217\132\216\170\216\173\217\133\217\138\217\132", "#FF3B4E")
+    _c24(_c38.name, "\216\174\216\183\216\163 \216\168\216\167\217\132\216\170\216\173\217\133\217\138\217\132", "#C42334")
     warn("[" .. _c38.name .. "] Load Error:", h)
   end
   task.wait(0.35)
@@ -239,7 +239,7 @@ end)}
   end
 end)
 end
-local P2 = {ipairs({{["name"] = "Spam Strong", ["icon"] = "\240\159\155\161", ["url"] = "https://raw.githubusercontent.com/elyaszanila/SKULL_CODE99/refs/heads/main/spam%20strong%20/spam%20strong/spam%20strong"}, {["name"] = "Metap SKILSS", ["icon"] = "\226\154\161", ["url"] = "https://raw.githubusercontent.com/elyaszanila/SKULL_CODE99/refs/heads/main/Metap%20SKILSS"}, {["name"] = "SKULL-CODE99", ["icon"] = "</>", ["url"] = "https://raw.githubusercontent.com/elyaszanila/SKULL_CODE99/refs/heads/main/SKULL-CODE99"}, {["name"] = "VIPER_X_Gui", ["icon"] = "\240\159\144\141", ["url"] = "https://raw.githubusercontent.com/elyaszanila/SKULL_CODE99/refs/heads/main/VIPER_X_Gui"}, {["name"] = "Tools Admin", ["icon"] = "\240\159\155\160", ["url"] = "https://raw.githubusercontent.com/elyaszanila/SKULL_CODE99/refs/heads/main/Tools_Admin"}})}
+local P2 = {ipairs({{["name"] = "Spam Strong", ["icon"] = "\240\159\155\161", ["url"] = "https://raw.githubusercontent.com/elyaszanila/SKULL_CODE99/refs/heads/main/spam%20strong%20/spam%20strong/spam%20strong"}, {["name"] = "Metap SKILSS", ["icon"] = "\226\154\161", ["url"] = "https://raw.githubusercontent.com/elyaszanila/SKULL_CODE99/refs/heads/main/Metap%20SKILSS"}, {["name"] = "SKULL-CODE99", ["icon"] = "</>", ["url"] = "https://raw.githubusercontent.com/elyaszanila/SKULL_CODE99/refs/heads/main/SKULL-CODE99"}, {["name"] = "VIPER_X_Gui", ["icon"] = "\240\159\144\141", ["url"] = "https://raw.githubusercontent.com/elyaszanila/SKULL_CODE99/refs/heads/main/VIPER_X_Gui"}, {["name"] = "Tools Admin", ["icon"] = "\240\159\155\160", ["url"] = "https://raw.githubusercontent.com/elyaszanila/SKULL_CODE99/refs/heads/main/Tools_Admin"}, {["name"] = "DC99 Fling", ["icon"] = "\226\154\161", ["url"] = "https://raw.githubusercontent.com/elyaszanila/SKULL_CODE99/refs/heads/main/DC99_Fling"}})}
 local v2 = P2[1]
 local L2 = P2[2]
 local l2 = P2[3]
@@ -261,7 +261,7 @@ while true do
   _c30.Parent = n2
   ;(Instance.new("UICorner", _c30)).CornerRadius = (UDim.new(0, 8))
   _c20(_c30, _c19, 1.5, 0.14)
-  J(_c30, Color3.fromRGB(68, 10, 18), Color3.fromRGB(16, 12, 16), 0)
+  J(_c30, Color3.fromRGB(42, 5, 10), Color3.fromRGB(13, 10, 14), 0)
   local d2 = Instance.new("TextLabel")
   d2.Size = (UDim2.new(0, 24, 1, 0))
   d2.Position = (UDim2.new(0, 2, 0, 0))
