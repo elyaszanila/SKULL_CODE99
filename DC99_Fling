@@ -1,0 +1,1334 @@
+--[[
+    DARK_CODE99 MULTI-TARGET FLING [DARK PURPLE GLASS + WORM LIGHT + AR/EN]
+    Developer: DARK_CODE99
+]]
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TextChatService = game:GetService("TextChatService")
+local Player = Players.LocalPlayer
+
+-- INTERNAL STATE MANAGEMENT
+local SelectedTargets = {}
+local WhitelistedUsers = {}
+local FlingActive = false
+local TouchFlingActive = false
+local SmartFlingEnabled = false
+local AutoFlingAllEnabled = false
+local FlingPower = 10000
+getgenv().OldPos = nil
+getgenv().FPDH = workspace.FallenPartsDestroyHeight
+getgenv().SinglePass = false
+
+-- FLIGHT SYSTEM VARIABLES
+local Flying = false
+local FlySpeed = 50
+local FlyKeybind = Enum.KeyCode.F
+local FlySettingKey = false
+
+-- GLOBAL PREFERENCES
+local FlingKeybind = Enum.KeyCode.E
+local ReturnMode = "Original"
+local ManualPos = nil
+local SettingKey = false
+local IsArabic = false
+
+-- VISUALS AND UI GLOBALS (DARK PURPLE & BLACK THEME)
+local UI_ToggleKey = Enum.KeyCode.RightControl
+local RainbowMode = false
+local DARK_PURPLE_MAIN = Color3.fromRGB(92, 24, 158)
+local DARK_PURPLE_BRIGHT = Color3.fromRGB(132, 42, 214)
+local DARK_PURPLE_DEEP = Color3.fromRGB(46, 11, 82)
+local BLACK_BG = Color3.fromRGB(10, 9, 14)
+local BLACK_PANEL = Color3.fromRGB(17, 13, 23)
+local BLACK_BTN = Color3.fromRGB(24, 18, 32)
+local DARK_PURPLE_ACTIVE = Color3.fromRGB(84, 20, 145)
+local LIGHT_WHITE = Color3.fromRGB(252, 252, 255)
+local LIGHT_PLACEHOLDER = Color3.fromRGB(222, 218, 232)
+local GLASS_TRANS = 0.34
+
+getgenv().UI_COLOR = DARK_PURPLE_BRIGHT
+getgenv().CHAMS_COLOR = DARK_PURPLE_BRIGHT
+local ESP_Color = getgenv().CHAMS_COLOR
+local RainbowHue = 0
+local SearchText = ""
+local NameDisplayMode = "Both"
+
+local function ForceLightWhiteAll(root)
+	local function applyOne(obj)
+		if obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox") then
+			obj.TextColor3 = LIGHT_WHITE
+			obj.TextTransparency = 0
+			if obj:IsA("TextBox") then
+				obj.PlaceholderColor3 = LIGHT_PLACEHOLDER
+			end
+			for _, child in ipairs(obj:GetChildren()) do
+				if child:IsA("UIGradient") then
+					child:Destroy()
+				end
+			end
+		end
+	end
+	applyOne(root)
+	for _, d in ipairs(root:GetDescendants()) do
+		applyOne(d)
+	end
+end
+
+local function StyleGlass(obj, cornerRadius, strokeColor, strokeTrans, bgTrans, gradCol1, gradCol2)
+	if cornerRadius then
+		local c = Instance.new("UICorner")
+		c.CornerRadius = cornerRadius
+		c.Parent = obj
+	end
+	if bgTrans ~= nil and obj:IsA("GuiObject") then
+		obj.BackgroundTransparency = bgTrans
+	end
+	if obj:IsA("Frame") or obj:IsA("ScrollingFrame") or obj:IsA("TextBox") or obj:IsA("TextButton") then
+		local s = Instance.new("UIStroke")
+		s.Thickness = 1.35
+		s.Color = strokeColor or DARK_PURPLE_MAIN
+		s.Transparency = strokeTrans or 0.25
+		s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		s.Parent = obj
+	end
+	if gradCol1 and gradCol2 and not (obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox")) then
+		local g = Instance.new("UIGradient")
+		g.Color = ColorSequence.new(gradCol1, gradCol2)
+		g.Rotation = 135
+		g.Parent = obj
+	end
+end
+
+-- GUI INITIALIZATION
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "DARK_CODE99_FlingGui"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+pcall(function()
+	ScreenGui.Parent = game:GetService("CoreGui")
+end)
+if not ScreenGui.Parent then
+	ScreenGui.Parent = Player:WaitForChild("PlayerGui")
+end
+
+local OpenBtn = Instance.new("TextButton")
+OpenBtn.Size = UDim2.new(0, 96, 0, 38)
+OpenBtn.Position = UDim2.new(0, 12, 0.5, -19)
+OpenBtn.BackgroundColor3 = BLACK_PANEL
+OpenBtn.Text = "♕ DC99"
+OpenBtn.TextColor3 = LIGHT_WHITE
+OpenBtn.Font = Enum.Font.GothamBlack
+OpenBtn.TextSize = 14
+OpenBtn.Visible = false
+OpenBtn.Parent = ScreenGui
+StyleGlass(OpenBtn, UDim.new(0, 10), DARK_PURPLE_BRIGHT, 0.2, GLASS_TRANS, DARK_PURPLE_DEEP, BLACK_BG)
+local OpenStroke = OpenBtn:FindFirstChildOfClass("UIStroke")
+
+-- RECTANGULAR MAIN FRAME
+local MainFrame = Instance.new("Frame")
+MainFrame.Size = UDim2.new(0, 520, 0, 380)
+MainFrame.Position = UDim2.new(0.5, -260, 0.5, -190)
+MainFrame.BackgroundColor3 = BLACK_BG
+MainFrame.BorderSizePixel = 0
+MainFrame.Active = true
+MainFrame.Draggable = true
+MainFrame.ClipsDescendants = false
+MainFrame.ZIndex = 3
+MainFrame.Parent = ScreenGui
+StyleGlass(MainFrame, UDim.new(0, 12), DARK_PURPLE_BRIGHT, 0.22, GLASS_TRANS, DARK_PURPLE_DEEP, BLACK_BG)
+local MainStroke = MainFrame:FindFirstChildOfClass("UIStroke")
+
+-- WORM LIGHT CHASING AROUND MAIN FRAME
+local WormBorder = Instance.new("Frame")
+WormBorder.Name = "WormLightBorder"
+WormBorder.Size = UDim2.new(1, 8, 1, 8)
+WormBorder.Position = UDim2.new(0.5, 0, 0.5, 0)
+WormBorder.AnchorPoint = Vector2.new(0.5, 0.5)
+WormBorder.BackgroundTransparency = 1
+WormBorder.BorderSizePixel = 0
+WormBorder.ZIndex = 2
+WormBorder.Parent = MainFrame
+Instance.new("UICorner", WormBorder).CornerRadius = UDim.new(0, 15)
+
+local WormStroke = Instance.new("UIStroke")
+WormStroke.Color = LIGHT_WHITE
+WormStroke.Thickness = 2.6
+WormStroke.Transparency = 0.08
+WormStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+WormStroke.Parent = WormBorder
+
+local WormGrad = Instance.new("UIGradient")
+WormGrad.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, DARK_PURPLE_DEEP),
+	ColorSequenceKeypoint.new(0.35, DARK_PURPLE_MAIN),
+	ColorSequenceKeypoint.new(0.52, DARK_PURPLE_BRIGHT),
+	ColorSequenceKeypoint.new(0.66, LIGHT_WHITE),
+	ColorSequenceKeypoint.new(1, DARK_PURPLE_DEEP),
+})
+WormGrad.Transparency = NumberSequence.new({
+	NumberSequenceKeypoint.new(0, 0.9),
+	NumberSequenceKeypoint.new(0.42, 0.72),
+	NumberSequenceKeypoint.new(0.54, 0.1),
+	NumberSequenceKeypoint.new(0.66, 0.2),
+	NumberSequenceKeypoint.new(1, 0.9),
+})
+WormGrad.Parent = WormStroke
+
+RunService.RenderStepped:Connect(function(dt)
+	WormBorder.Visible = MainFrame.Visible
+	WormGrad.Rotation = (WormGrad.Rotation + (dt * 230)) % 360
+end)
+
+-- TOP CROWN ON SCRIPT
+local TopCrown = Instance.new("TextLabel")
+TopCrown.Name = "TopCrown"
+TopCrown.Size = UDim2.new(0, 66, 0, 24)
+TopCrown.Position = UDim2.new(0.5, 0, 0, -14)
+TopCrown.AnchorPoint = Vector2.new(0.5, 0.5)
+TopCrown.BackgroundColor3 = BLACK_PANEL
+TopCrown.Text = "♕"
+TopCrown.TextColor3 = LIGHT_WHITE
+TopCrown.TextSize = 19
+TopCrown.Font = Enum.Font.GothamBlack
+TopCrown.ZIndex = 10
+TopCrown.Parent = MainFrame
+StyleGlass(TopCrown, UDim.new(0, 10), DARK_PURPLE_BRIGHT, 0.15, 0.15, DARK_PURPLE_ACTIVE, BLACK_BG)
+
+local Header = Instance.new("Frame")
+Header.Size = UDim2.new(1, -16, 0, 38)
+Header.Position = UDim2.new(0, 8, 0, 10)
+Header.BackgroundColor3 = BLACK_PANEL
+Header.BorderSizePixel = 0
+Header.ZIndex = 4
+Header.Parent = MainFrame
+StyleGlass(Header, UDim.new(0, 8), DARK_PURPLE_MAIN, 0.25, GLASS_TRANS, DARK_PURPLE_DEEP, BLACK_BTN)
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, -118, 1, 0)
+Title.Position = UDim2.new(0, 12, 0, 0)
+Title.BackgroundTransparency = 1
+Title.Text = "DARK_CODE99 | FLING"
+Title.TextColor3 = LIGHT_WHITE
+Title.Font = Enum.Font.GothamBlack
+Title.TextSize = 13.5
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Title.ZIndex = 5
+Title.Parent = Header
+
+local LangBtn = Instance.new("TextButton")
+LangBtn.Size = UDim2.new(0, 68, 0, 28)
+LangBtn.Position = UDim2.new(1, -108, 0.5, -14)
+LangBtn.BackgroundColor3 = DARK_PURPLE_ACTIVE
+LangBtn.Text = "AR | EN"
+LangBtn.TextColor3 = LIGHT_WHITE
+LangBtn.TextSize = 10.5
+LangBtn.Font = Enum.Font.GothamBlack
+LangBtn.ZIndex = 5
+LangBtn.Parent = Header
+StyleGlass(LangBtn, UDim.new(0, 7), DARK_PURPLE_BRIGHT, 0.2, GLASS_TRANS, DARK_PURPLE_MAIN, BLACK_BG)
+
+local CloseBtn = Instance.new("TextButton")
+CloseBtn.Size = UDim2.new(0, 28, 0, 28)
+CloseBtn.Position = UDim2.new(1, -34, 0.5, -14)
+CloseBtn.BackgroundColor3 = DARK_PURPLE_DEEP
+CloseBtn.Text = "×"
+CloseBtn.TextColor3 = LIGHT_WHITE
+CloseBtn.TextSize = 20
+CloseBtn.Font = Enum.Font.GothamBold
+CloseBtn.ZIndex = 5
+CloseBtn.Parent = Header
+StyleGlass(CloseBtn, UDim.new(0, 7), DARK_PURPLE_BRIGHT, 0.25, GLASS_TRANS, DARK_PURPLE_ACTIVE, BLACK_BG)
+
+local StatusLabel = Instance.new("TextLabel")
+StatusLabel.Position = UDim2.new(0, 12, 0, 50)
+StatusLabel.Size = UDim2.new(0.48, -10, 0, 18)
+StatusLabel.BackgroundTransparency = 1
+StatusLabel.Text = "DARK_CODE99 Fling Ready"
+StatusLabel.TextColor3 = LIGHT_WHITE
+StatusLabel.Font = Enum.Font.GothamBold
+StatusLabel.TextSize = 11.5
+StatusLabel.TextXAlignment = Enum.TextXAlignment.Left
+StatusLabel.ZIndex = 4
+StatusLabel.Parent = MainFrame
+
+local SearchBox = Instance.new("TextBox")
+SearchBox.Size = UDim2.new(0.48, -10, 0, 26)
+SearchBox.Position = UDim2.new(0.51, 0, 0, 50)
+SearchBox.BackgroundColor3 = BLACK_BTN
+SearchBox.BorderSizePixel = 0
+SearchBox.PlaceholderText = "Search players..."
+SearchBox.PlaceholderColor3 = LIGHT_PLACEHOLDER
+SearchBox.Text = ""
+SearchBox.TextColor3 = LIGHT_WHITE
+SearchBox.Font = Enum.Font.GothamBold
+SearchBox.TextSize = 12
+SearchBox.ClearTextOnFocus = false
+SearchBox.ZIndex = 4
+SearchBox.Parent = MainFrame
+StyleGlass(SearchBox, UDim.new(0, 7), DARK_PURPLE_MAIN, 0.3, GLASS_TRANS, DARK_PURPLE_DEEP, BLACK_BG)
+
+-- LEFT RECTANGLE: PLAYER LIST WITH HEADSHOTS
+local PlayerSelection = Instance.new("ScrollingFrame")
+PlayerSelection.Position = UDim2.new(0, 10, 0, 82)
+PlayerSelection.Size = UDim2.new(0.44, -8, 1, -92)
+PlayerSelection.BackgroundColor3 = BLACK_PANEL
+PlayerSelection.BorderSizePixel = 0
+PlayerSelection.ScrollBarThickness = 3
+PlayerSelection.ScrollBarImageColor3 = DARK_PURPLE_BRIGHT
+PlayerSelection.CanvasSize = UDim2.new(0, 0, 0, 0)
+PlayerSelection.ZIndex = 4
+PlayerSelection.Parent = MainFrame
+StyleGlass(PlayerSelection, UDim.new(0, 10), DARK_PURPLE_MAIN, 0.3, GLASS_TRANS, DARK_PURPLE_DEEP, BLACK_BG)
+
+local ListLayout = Instance.new("UIListLayout", PlayerSelection)
+ListLayout.Padding = UDim.new(0, 6)
+ListLayout.SortOrder = Enum.SortOrder.Name
+
+local ListPad = Instance.new("UIPadding", PlayerSelection)
+ListPad.PaddingTop = UDim.new(0, 6)
+ListPad.PaddingBottom = UDim.new(0, 6)
+ListPad.PaddingLeft = UDim.new(0, 6)
+ListPad.PaddingRight = UDim.new(0, 6)
+
+ListLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+	PlayerSelection.CanvasSize = UDim2.new(0, 0, 0, ListLayout.AbsoluteContentSize.Y + 14)
+end)
+
+-- RIGHT RECTANGLE: CONTROLS SCROLL
+local ContentScroll = Instance.new("ScrollingFrame")
+ContentScroll.Size = UDim2.new(0.56, -10, 1, -92)
+ContentScroll.Position = UDim2.new(0.44, 2, 0, 82)
+ContentScroll.BackgroundColor3 = BLACK_PANEL
+ContentScroll.BorderSizePixel = 0
+ContentScroll.ScrollBarThickness = 4
+ContentScroll.ScrollBarImageColor3 = DARK_PURPLE_BRIGHT
+ContentScroll.CanvasSize = UDim2.new(0, 0, 0, 430)
+ContentScroll.ZIndex = 4
+ContentScroll.Parent = MainFrame
+StyleGlass(ContentScroll, UDim.new(0, 10), DARK_PURPLE_MAIN, 0.25, GLASS_TRANS, DARK_PURPLE_DEEP, BLACK_BG)
+
+local function CreateButton(text, pos, size, color)
+	local btn = Instance.new("TextButton")
+	btn.Text = text
+	btn.Position = pos
+	btn.Size = size
+	btn.BackgroundColor3 = color or BLACK_BTN
+	btn.Font = Enum.Font.GothamBlack
+	btn.TextColor3 = LIGHT_WHITE
+	btn.TextSize = 11
+	btn.AutoButtonColor = true
+	btn.ZIndex = 5
+	btn.Parent = ContentScroll
+	StyleGlass(btn, UDim.new(0, 7), DARK_PURPLE_BRIGHT, 0.25, GLASS_TRANS, DARK_PURPLE_DEEP, BLACK_BTN)
+	return btn
+end
+
+-- MAIN BUTTONS (2-COLUMN GRID INSIDE RIGHT RECTANGLE)
+local StartBtn = CreateButton("START FLING", UDim2.new(0, 8, 0, 10), UDim2.new(0.5, -12, 0, 32), DARK_PURPLE_ACTIVE)
+local StopBtn = CreateButton("STOP FLING", UDim2.new(0.5, 4, 0, 10), UDim2.new(0.5, -12, 0, 32), DARK_PURPLE_DEEP)
+local SelectAllBtn = CreateButton("SELECT ALL", UDim2.new(0, 8, 0, 48), UDim2.new(0.5, -12, 0, 30), BLACK_BTN)
+local DeselectBtn = CreateButton("DESELECT ALL", UDim2.new(0.5, 4, 0, 48), UDim2.new(0.5, -12, 0, 30), BLACK_BTN)
+
+local FlingAllToggleBtn = CreateButton("FLING ALL: OFF", UDim2.new(0, 8, 0, 84), UDim2.new(1, -16, 0, 30), BLACK_BTN)
+local ModeBtn = CreateButton("RETURN MODE: ORIGINAL", UDim2.new(0, 8, 0, 120), UDim2.new(1, -16, 0, 30), BLACK_BTN)
+local ManualBtn = CreateButton("SET MANUAL POSITION", UDim2.new(0, 8, 0, 156), UDim2.new(1, -16, 0, 30), BLACK_BTN)
+ManualBtn.Visible = false
+
+local ColorPickerOpenBtn = CreateButton("PURPLE SHADE PICKER", UDim2.new(0, 8, 0, 156), UDim2.new(0.5, -12, 0, 30), BLACK_BTN)
+local BindBtn = CreateButton("KEY: E", UDim2.new(0.5, 4, 0, 156), UDim2.new(0.5, -12, 0, 30), BLACK_BTN)
+
+local RainbowBtn = CreateButton("PURPLE PULSE: OFF", UDim2.new(0, 8, 0, 192), UDim2.new(0.5, -12, 0, 30), BLACK_BTN)
+local NameModeBtn = CreateButton("NAMES: BOTH", UDim2.new(0.5, 4, 0, 192), UDim2.new(0.5, -12, 0, 30), BLACK_BTN)
+
+local DevBadgeBtn = CreateButton("DEV: DARK_CODE99", UDim2.new(0, 8, 0, 228), UDim2.new(1, -16, 0, 30), DARK_PURPLE_DEEP)
+
+-- FLY SPEED SLIDER
+local SliderFrame = Instance.new("Frame")
+SliderFrame.Size = UDim2.new(1, -16, 0, 44)
+SliderFrame.Position = UDim2.new(0, 8, 0, 264)
+SliderFrame.BackgroundColor3 = BLACK_BTN
+SliderFrame.ZIndex = 5
+SliderFrame.Parent = ContentScroll
+StyleGlass(SliderFrame, UDim.new(0, 7), DARK_PURPLE_MAIN, 0.25, GLASS_TRANS, DARK_PURPLE_DEEP, BLACK_BG)
+
+local SliderLabel = Instance.new("TextLabel")
+SliderLabel.Size = UDim2.new(1, 0, 0, 18)
+SliderLabel.Position = UDim2.new(0, 0, 0, 3)
+SliderLabel.BackgroundTransparency = 1
+SliderLabel.Text = "FLY SPEED: 50"
+SliderLabel.TextColor3 = LIGHT_WHITE
+SliderLabel.Font = Enum.Font.GothamBold
+SliderLabel.TextSize = 11
+SliderLabel.ZIndex = 6
+SliderLabel.Parent = SliderFrame
+
+local SliderBack = Instance.new("Frame")
+SliderBack.Size = UDim2.new(0.9, 0, 0, 5)
+SliderBack.Position = UDim2.new(0.05, 0, 0.72, 0)
+SliderBack.BackgroundColor3 = BLACK_BG
+SliderBack.BorderSizePixel = 0
+SliderBack.ZIndex = 6
+SliderBack.Parent = SliderFrame
+Instance.new("UICorner", SliderBack).CornerRadius = UDim.new(1, 0)
+
+local SliderFill = Instance.new("Frame")
+SliderFill.Size = UDim2.new(0.16, 0, 1, 0)
+SliderFill.BackgroundColor3 = DARK_PURPLE_BRIGHT
+SliderFill.BorderSizePixel = 0
+SliderFill.ZIndex = 7
+SliderFill.Parent = SliderBack
+Instance.new("UICorner", SliderFill).CornerRadius = UDim.new(1, 0)
+
+local GodmodeBtn = CreateButton("No Fall Damage", UDim2.new(0, 8, 0, 314), UDim2.new(0.5, -12, 0, 30), BLACK_BTN)
+local AntiFlingBtn = CreateButton("Infinite Yield", UDim2.new(0.5, 4, 0, 314), UDim2.new(0.5, -12, 0, 30), BLACK_BTN)
+local TouchFlingBtn = CreateButton("TOUCH FLING: OFF", UDim2.new(0, 8, 0, 350), UDim2.new(0.5, -12, 0, 30), BLACK_BTN)
+local SmartFlingBtn = CreateButton("SMART FLING: OFF", UDim2.new(0.5, 4, 0, 350), UDim2.new(0.5, -12, 0, 30), BLACK_BTN)
+
+local FlyToggleBtn = CreateButton("FLY: OFF", UDim2.new(0, 8, 0, 386), UDim2.new(0.5, -12, 0, 32), BLACK_BTN)
+local FlyBindBtn = CreateButton("FLY KEY: F", UDim2.new(0.5, 4, 0, 386), UDim2.new(0.5, -12, 0, 32), BLACK_BTN)
+
+-- ARABIC / ENGLISH TRANSLATION SYSTEM ONLY
+local function ApplyTranslations()
+	if IsArabic then
+		LangBtn.Text = "EN"
+		Title.Text = "♕ دارك كود 99 | فلينق"
+		StatusLabel.Text = FlingActive and "نشط: جاري الفلينق" or "نظام الفلينق جاهز"
+		SearchBox.PlaceholderText = "ابحث عن لاعب..."
+		StartBtn.Text = "بدء الفلينق"
+		StopBtn.Text = "إيقاف الفلينق"
+		SelectAllBtn.Text = "تحديد الكل"
+		DeselectBtn.Text = "إلغاء الكل"
+		FlingAllToggleBtn.Text = AutoFlingAllEnabled and "فلينق للكل: مفعل" or "فلينق للكل: معطل"
+
+		if ReturnMode == "Original" then
+			ModeBtn.Text = "وضع العودة: الأصلي"
+		elseif ReturnMode == "Manual" then
+			ModeBtn.Text = "وضع العودة: يدوي"
+		else
+			ModeBtn.Text = "وضع العودة: الهدف"
+		end
+
+		ManualBtn.Text = "حفظ موقع العودة"
+		ColorPickerOpenBtn.Text = "منتقي النهدي"
+		BindBtn.Text = SettingKey and "اضغط أي مفتاح..." or ("المفتاح: " .. FlingKeybind.Name)
+		RainbowBtn.Text = RainbowMode and "نبض نهدي: مفعل" or "نبض نهدي: معطل"
+
+		if NameDisplayMode == "Both" then
+			NameModeBtn.Text = "الأسماء: الاثنين"
+		elseif NameDisplayMode == "Display" then
+			NameModeBtn.Text = "الأسماء: الظاهر"
+		else
+			NameModeBtn.Text = "الأسماء: الحساب"
+		end
+
+		DevBadgeBtn.Text = "المطور: DARK_CODE99"
+		SliderLabel.Text = "سرعة الطيران: " .. FlySpeed
+		GodmodeBtn.Text = "منع ضرر السقوط"
+		AntiFlingBtn.Text = "مضاد الفلينق (IY)"
+		TouchFlingBtn.Text = TouchFlingActive and "فلينق اللمس: مفعل" or "فلينق اللمس: معطل"
+		SmartFlingBtn.Text = SmartFlingEnabled and "فلينق ذكي: مفعل" or "فلينق ذكي: معطل"
+		FlyToggleBtn.Text = Flying and "الطيران: مفعل" or "الطيران: معطل"
+		FlyBindBtn.Text = FlySettingKey and "اضغط مفتاح..." or ("مفتاح الطيران: " .. FlyKeybind.Name)
+	else
+		LangBtn.Text = "AR"
+		Title.Text = "DARK_CODE99 | FLING"
+		StatusLabel.Text = FlingActive and "ACTIVE: Fling running" or "DARK_CODE99 Fling Ready"
+		SearchBox.PlaceholderText = "Search players..."
+		StartBtn.Text = "START FLING"
+		StopBtn.Text = "STOP FLING"
+		SelectAllBtn.Text = "SELECT ALL"
+		DeselectBtn.Text = "DESELECT ALL"
+		FlingAllToggleBtn.Text = AutoFlingAllEnabled and "FLING ALL: ON" or "FLING ALL: OFF"
+
+		if ReturnMode == "Original" then
+			ModeBtn.Text = "RETURN MODE: ORIGINAL"
+		elseif ReturnMode == "Manual" then
+			ModeBtn.Text = "RETURN MODE: MANUAL"
+		else
+			ModeBtn.Text = "RETURN MODE: TARGET"
+		end
+
+		ManualBtn.Text = "SET MANUAL POSITION"
+		ColorPickerOpenBtn.Text = "PURPLE SHADE PICKER"
+		BindBtn.Text = SettingKey and "PRESS ANY KEY..." or ("KEY: " .. FlingKeybind.Name)
+		RainbowBtn.Text = RainbowMode and "PURPLE PULSE: ON" or "PURPLE PULSE: OFF"
+
+		if NameDisplayMode == "Both" then
+			NameModeBtn.Text = "NAMES: BOTH"
+		elseif NameDisplayMode == "Display" then
+			NameModeBtn.Text = "NAMES: DISPLAY"
+		else
+			NameModeBtn.Text = "NAMES: USERNAME"
+		end
+
+		DevBadgeBtn.Text = "DEV: DARK_CODE99"
+		SliderLabel.Text = "FLY SPEED: " .. FlySpeed
+		GodmodeBtn.Text = "No Fall Damage"
+		AntiFlingBtn.Text = "Infinite Yield"
+		TouchFlingBtn.Text = TouchFlingActive and "TOUCH FLING: ON" or "TOUCH FLING: OFF"
+		SmartFlingBtn.Text = SmartFlingEnabled and "SMART FLING: ON" or "SMART FLING: OFF"
+		FlyToggleBtn.Text = Flying and "FLY: ON" or "FLY: OFF"
+		FlyBindBtn.Text = FlySettingKey and "PRESS KEY..." or ("FLY KEY: " .. FlyKeybind.Name)
+	end
+	ForceLightWhiteAll(ScreenGui)
+end
+
+LangBtn.MouseButton1Click:Connect(function()
+	IsArabic = not IsArabic
+	ApplyTranslations()
+end)
+
+ModeBtn.MouseButton1Click:Connect(function()
+	if ReturnMode == "Original" then
+		ReturnMode = "Manual"
+		ManualBtn.Visible = true
+	elseif ReturnMode == "Manual" then
+		ReturnMode = "Target"
+		ManualBtn.Visible = false
+	else
+		ReturnMode = "Original"
+		ManualBtn.Visible = false
+	end
+	ApplyTranslations()
+end)
+
+ManualBtn.MouseButton1Click:Connect(function()
+	if Player.Character and Player.Character:FindFirstChild("HumanoidRootPart") then
+		ManualPos = Player.Character.HumanoidRootPart.CFrame
+		StatusLabel.Text = IsArabic and "تم حفظ موقع العودة" or "DARK_CODE99: Return point saved"
+		ForceLightWhiteAll(ScreenGui)
+	end
+end)
+
+BindBtn.MouseButton1Click:Connect(function()
+	SettingKey = true
+	ApplyTranslations()
+end)
+
+DevBadgeBtn.MouseButton1Click:Connect(function()
+	StatusLabel.Text = IsArabic and "المطور: DARK_CODE99" or "Developer: DARK_CODE99"
+	ForceLightWhiteAll(ScreenGui)
+end)
+
+local function UpdateSlider(input)
+	local pos = math.clamp((input.Position.X - SliderBack.AbsolutePosition.X) / SliderBack.AbsoluteSize.X, 0, 1)
+	SliderFill.Size = UDim2.new(pos, 0, 1, 0)
+	FlySpeed = math.floor(pos * 300)
+	SliderLabel.Text = IsArabic and ("سرعة الطيران: " .. FlySpeed) or ("FLY SPEED: " .. FlySpeed)
+	ForceLightWhiteAll(ScreenGui)
+end
+
+local draggingSlider = false
+SliderBack.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		draggingSlider = true
+		UpdateSlider(input)
+	end
+end)
+UIS.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		draggingSlider = false
+	end
+end)
+UIS.InputChanged:Connect(function(input)
+	if draggingSlider and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType.Touch) then
+		UpdateSlider(input)
+	end
+end)
+
+AntiFlingBtn.MouseButton1Click:Connect(function()
+	pcall(function()
+		loadstring(game:HttpGet("https://raw.githubusercontent.com/EdgeIY/infiniteyield/master/source"))()
+	end)
+end)
+
+GodmodeBtn.MouseButton1Click:Connect(function()
+	pcall(function()
+		loadstring(game:HttpGet("https://raw.githubusercontent.com/GoldenCheats/natural-disaster-script/refs/heads/main/Dark%20Hospital", true))()
+	end)
+end)
+
+FlyBindBtn.MouseButton1Click:Connect(function()
+	FlySettingKey = true
+	ApplyTranslations()
+end)
+
+-- SMART FLING DETECTION ENGINE
+SmartFlingBtn.MouseButton1Click:Connect(function()
+	SmartFlingEnabled = not SmartFlingEnabled
+	SmartFlingBtn.BackgroundColor3 = SmartFlingEnabled and DARK_PURPLE_ACTIVE or BLACK_BTN
+	if SmartFlingEnabled then
+		StatusLabel.Text = IsArabic and "تم تفعيل الفلينق الذكي" or "DARK_CODE99: Smart displacement active"
+	end
+	ApplyTranslations()
+end)
+
+local function IsAlreadyFlung(TargetPlayer)
+	if not SmartFlingEnabled then
+		return false
+	end
+	local char = TargetPlayer.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not hrp or not hum then
+		return false
+	end
+	if hum.FloorMaterial ~= Enum.Material.Air then
+		return false
+	end
+	local velocity = hrp.AssemblyLinearVelocity.Magnitude
+	local rayParams = RaycastParams.new()
+	rayParams.FilterDescendantsInstances = { char, Player.Character }
+	rayParams.FilterType = Enum.RaycastFilterType.Exclude
+	local groundCheck = workspace:Raycast(hrp.Position, Vector3.new(0, -65, 0), rayParams)
+	if not groundCheck or velocity > 175 then
+		return true
+	end
+	return false
+end
+
+-- FLY LOGIC ENGINE
+local bv = Instance.new("BodyVelocity")
+local bg = Instance.new("BodyGyro")
+bv.MaxForce = Vector3.new(0, 0, 0)
+bg.MaxTorque = Vector3.new(0, 0, 0)
+bg.P = 9e4
+
+local function ToggleFly()
+	Flying = not Flying
+	FlyToggleBtn.BackgroundColor3 = Flying and DARK_PURPLE_ACTIVE or BLACK_BTN
+
+	local char = Player.Character
+	local rootPart = char and char:FindFirstChild("HumanoidRootPart")
+	local humanoid = char and char:FindFirstChildOfClass("Humanoid")
+
+	if Flying and rootPart and humanoid then
+		bv.Parent = rootPart
+		bg.Parent = rootPart
+		bv.MaxForce = Vector3.new(9e9, 9e9, 9e9)
+		bg.MaxTorque = Vector3.new(9e9, 9e9, 9e9)
+		humanoid.PlatformStand = true
+	else
+		bv.MaxForce = Vector3.new(0, 0, 0)
+		bg.MaxTorque = Vector3.new(0, 0, 0)
+		if humanoid then
+			humanoid.PlatformStand = false
+		end
+		Flying = false
+	end
+	ApplyTranslations()
+end
+
+RunService.RenderStepped:Connect(function()
+	if Flying and Player.Character and Player.Character:FindFirstChild("HumanoidRootPart") then
+		local rootPart = Player.Character.HumanoidRootPart
+		local camera = workspace.CurrentCamera
+		local direction = Vector3.new(0, 0, 0)
+
+		if UIS:IsKeyDown(Enum.KeyCode.W) then direction += camera.CFrame.LookVector end
+		if UIS:IsKeyDown(Enum.KeyCode.S) then direction -= camera.CFrame.LookVector end
+		if UIS:IsKeyDown(Enum.KeyCode.A) then direction -= camera.CFrame.RightVector end
+		if UIS:IsKeyDown(Enum.KeyCode.D) then direction += camera.CFrame.RightVector end
+
+		bg.CFrame = CFrame.new(rootPart.Position, rootPart.Position + camera.CFrame.LookVector)
+		bv.Velocity = direction * FlySpeed
+	end
+end)
+
+FlyToggleBtn.MouseButton1Click:Connect(ToggleFly)
+
+-- TOUCH FLING HANDLER
+local function TouchFlingLoop()
+	local movel = 0.1
+	while TouchFlingActive do
+		RunService.Heartbeat:Wait()
+		local c = Player.Character
+		local hrp = c and c:FindFirstChild("HumanoidRootPart")
+		if hrp then
+			local vel = hrp.Velocity
+			hrp.Velocity = vel * 10000 + Vector3.new(0, 10000, 0)
+			RunService.RenderStepped:Wait()
+			hrp.Velocity = vel
+			RunService.Stepped:Wait()
+			hrp.Velocity = vel + Vector3.new(0, movel, 0)
+			movel = -movel
+		end
+	end
+end
+
+TouchFlingBtn.MouseButton1Click:Connect(function()
+	TouchFlingActive = not TouchFlingActive
+	TouchFlingBtn.BackgroundColor3 = TouchFlingActive and DARK_PURPLE_ACTIVE or BLACK_BTN
+	if TouchFlingActive then
+		task.spawn(TouchFlingLoop)
+	end
+	ApplyTranslations()
+end)
+
+-- DARK PURPLE SHADE PICKER UI SYSTEM
+local PickerFrame = Instance.new("Frame")
+PickerFrame.Size = UDim2.new(0, 270, 0, 290)
+PickerFrame.Position = UDim2.new(0.5, 272, 0.5, -145)
+PickerFrame.BackgroundColor3 = BLACK_BG
+PickerFrame.BorderSizePixel = 0
+PickerFrame.Visible = false
+PickerFrame.Active = true
+PickerFrame.Draggable = true
+PickerFrame.Parent = ScreenGui
+
+StyleGlass(PickerFrame, UDim.new(0, 10), DARK_PURPLE_BRIGHT, 0.2, GLASS_TRANS, DARK_PURPLE_DEEP, BLACK_BG)
+local PickerStroke = PickerFrame:FindFirstChildOfClass("UIStroke")
+
+local H, S, V = 0.76, 0.85, 0.82
+local ApplyMode = "Both"
+
+local ModeBtnP = Instance.new("TextButton")
+ModeBtnP.Size = UDim2.new(1, -20, 0, 32)
+ModeBtnP.Position = UDim2.new(0, 10, 0, 10)
+ModeBtnP.Text = "APPLY: BOTH"
+ModeBtnP.Font = Enum.Font.GothamBlack
+ModeBtnP.TextSize = 12
+ModeBtnP.TextColor3 = LIGHT_WHITE
+ModeBtnP.BackgroundColor3 = BLACK_BTN
+ModeBtnP.Parent = PickerFrame
+StyleGlass(ModeBtnP, UDim.new(0, 7), DARK_PURPLE_MAIN, 0.25, GLASS_TRANS, DARK_PURPLE_DEEP, BLACK_BTN)
+
+ModeBtnP.MouseButton1Click:Connect(function()
+	if ApplyMode == "Both" then
+		ApplyMode = "UI"
+		ModeBtnP.Text = IsArabic and "تطبيق: الواجهة" or "APPLY: UI"
+	elseif ApplyMode == "UI" then
+		ApplyMode = "Chams"
+		ModeBtnP.Text = IsArabic and "تطبيق: التحديد" or "APPLY: CHAMS"
+	else
+		ApplyMode = "Both"
+		ModeBtnP.Text = IsArabic and "تطبيق: الكل" or "APPLY: BOTH"
+	end
+	ForceLightWhiteAll(ScreenGui)
+end)
+
+local HueBar = Instance.new("Frame")
+HueBar.Size = UDim2.new(1, -20, 0, 18)
+HueBar.Position = UDim2.new(0, 10, 0, 50)
+HueBar.Parent = PickerFrame
+Instance.new("UICorner", HueBar).CornerRadius = UDim.new(0, 6)
+local HueGrad = Instance.new("UIGradient", HueBar)
+HueGrad.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromHSV(0, 1, 1)),
+	ColorSequenceKeypoint.new(0.167, Color3.fromHSV(0.167, 1, 1)),
+	ColorSequenceKeypoint.new(0.333, Color3.fromHSV(0.333, 1, 1)),
+	ColorSequenceKeypoint.new(0.5, Color3.fromHSV(0.5, 1, 1)),
+	ColorSequenceKeypoint.new(0.667, Color3.fromHSV(0.667, 1, 1)),
+	ColorSequenceKeypoint.new(0.833, Color3.fromHSV(0.833, 1, 1)),
+	ColorSequenceKeypoint.new(1, Color3.fromHSV(1, 1, 1)),
+})
+
+local HuePointer = Instance.new("Frame")
+HuePointer.Size = UDim2.new(0, 4, 1, 4)
+HuePointer.Position = UDim2.new(0, 0, 0, -2)
+HuePointer.BackgroundColor3 = LIGHT_WHITE
+HuePointer.Parent = HueBar
+
+local SVContainer = Instance.new("TextButton")
+SVContainer.Size = UDim2.new(1, -20, 0, 180)
+SVContainer.Position = UDim2.new(0, 10, 0, 78)
+SVContainer.Text = ""
+SVContainer.Parent = PickerFrame
+Instance.new("UICorner", SVContainer).CornerRadius = UDim.new(0, 7)
+
+local SatFrame = Instance.new("Frame", SVContainer)
+SatFrame.Size = UDim2.new(1, 0, 1, 0)
+SatFrame.BackgroundTransparency = 1
+local SatGrad = Instance.new("UIGradient", SatFrame)
+SatGrad.Color = ColorSequence.new(LIGHT_WHITE)
+SatGrad.Transparency = NumberSequence.new(0, 1)
+
+local ValFrame = Instance.new("Frame", SVContainer)
+ValFrame.Size = UDim2.new(1, 0, 1, 0)
+ValFrame.BackgroundTransparency = 1
+local ValGrad = Instance.new("UIGradient", ValFrame)
+ValGrad.Rotation = 90
+ValGrad.Color = ColorSequence.new(Color3.new(0, 0, 0))
+ValGrad.Transparency = NumberSequence.new(1, 0)
+
+local Cursor = Instance.new("Frame", SVContainer)
+Cursor.Size = UDim2.new(0, 8, 0, 8)
+Cursor.AnchorPoint = Vector2.new(0.5, 0.5)
+Cursor.BackgroundColor3 = LIGHT_WHITE
+Cursor.Parent = SVContainer
+Instance.new("UICorner", Cursor).CornerRadius = UDim.new(1, 0)
+
+local function ApplyColor(col)
+	if ApplyMode == "UI" or ApplyMode == "Both" then
+		getgenv().UI_COLOR = col
+		if MainStroke then MainStroke.Color = col end
+		if OpenStroke then OpenStroke.Color = col end
+		SliderFill.BackgroundColor3 = col
+		ContentScroll.ScrollBarImageColor3 = col
+		PlayerSelection.ScrollBarImageColor3 = col
+	end
+	if ApplyMode == "Chams" or ApplyMode == "Both" then
+		getgenv().CHAMS_COLOR = col
+		ESP_Color = col
+		for _, p in ipairs(Players:GetPlayers()) do
+			if p.Character and p.Character:FindFirstChild("DC99_ESP") then
+				p.Character.DC99_ESP.FillColor = col
+				p.Character.DC99_ESP.OutlineColor = col
+			end
+		end
+	end
+	if PickerStroke then PickerStroke.Color = col end
+	ForceLightWhiteAll(ScreenGui)
+end
+
+local function UpdatePicker()
+	local pureHue = Color3.fromHSV(H, 1, 1)
+	local finalCol = Color3.fromHSV(H, S, V)
+	SVContainer.BackgroundColor3 = pureHue
+	HuePointer.Position = UDim2.new(H, -2, 0, -2)
+	Cursor.Position = UDim2.new(S, 0, 1 - V, 0)
+	ApplyColor(finalCol)
+end
+
+HueBar.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		local conn
+		conn = RunService.RenderStepped:Connect(function()
+			if not UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
+				conn:Disconnect()
+				return
+			end
+			local mouse = UIS:GetMouseLocation()
+			H = math.clamp((mouse.X - HueBar.AbsolutePosition.X) / HueBar.AbsoluteSize.X, 0, 1)
+			UpdatePicker()
+		end)
+	end
+end)
+
+SVContainer.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		local conn
+		conn = RunService.RenderStepped:Connect(function()
+			if not UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
+				conn:Disconnect()
+				return
+			end
+			local mouse = UIS:GetMouseLocation()
+			local pos = SVContainer.AbsolutePosition
+			local size = SVContainer.AbsoluteSize
+			S = math.clamp((mouse.X - pos.X) / size.X, 0, 1)
+			V = 1 - math.clamp((mouse.Y - (pos.Y + 36)) / size.Y, 0, 1)
+			UpdatePicker()
+		end)
+	end
+end)
+
+ColorPickerOpenBtn.MouseButton1Click:Connect(function()
+	PickerFrame.Visible = not PickerFrame.Visible
+end)
+
+UpdatePicker()
+
+-- DARK PURPLE PULSE LOOP
+RunService.RenderStepped:Connect(function()
+	if RainbowMode then
+		RainbowHue = (RainbowHue + 0.008) % 1
+		local pulseShade = Color3.fromHSV(0.76, 0.78 + (math.sin(RainbowHue * math.pi * 2) * 0.16), 0.65 + (math.sin(RainbowHue * math.pi * 2) * 0.22))
+		ApplyColor(pulseShade)
+	end
+end)
+
+RainbowBtn.MouseButton1Click:Connect(function()
+	RainbowMode = not RainbowMode
+	RainbowBtn.BackgroundColor3 = RainbowMode and DARK_PURPLE_ACTIVE or BLACK_BTN
+	ApplyTranslations()
+end)
+
+-- CORE FLING EXECUTION ENGINE
+local function SkidFling(TargetPlayer)
+	if IsAlreadyFlung(TargetPlayer) then
+		return
+	end
+
+	local Character = Player.Character
+	local Humanoid = Character and Character:FindFirstChildOfClass("Humanoid")
+	local RootPart = Humanoid and Humanoid.RootPart
+	local TCharacter = TargetPlayer.Character
+	if not TCharacter then
+		return
+	end
+
+	local THumanoid, TRootPart, THead, Accessory, Handle
+	THumanoid = TCharacter:FindFirstChildOfClass("Humanoid")
+	if THumanoid and THumanoid.RootPart then
+		TRootPart = THumanoid.RootPart
+	end
+	THead = TCharacter:FindFirstChild("Head")
+	Accessory = TCharacter:FindFirstChildOfClass("Accessory")
+	if Accessory and Accessory:FindFirstChild("Handle") then
+		Handle = Accessory.Handle
+	end
+
+	if Character and Humanoid and RootPart then
+		if RootPart.Velocity.Magnitude < 50 then
+			if ReturnMode == "Original" then
+				getgenv().OldPos = RootPart.CFrame
+			elseif ReturnMode == "Manual" and ManualPos then
+				getgenv().OldPos = ManualPos
+			elseif ReturnMode == "Target" and TRootPart then
+				getgenv().OldPos = TRootPart.CFrame
+			else
+				getgenv().OldPos = RootPart.CFrame
+			end
+		end
+		if THumanoid and THumanoid.Sit then
+			return
+		end
+		workspace.CurrentCamera.CameraSubject = THead or Handle or (THumanoid and TRootPart)
+
+		local FPos = function(BasePart, Pos, Ang)
+			RootPart.CFrame = CFrame.new(BasePart.Position) * Pos * Ang
+			Character:SetPrimaryPartCFrame(CFrame.new(BasePart.Position) * Pos * Ang)
+			RootPart.Velocity = Vector3.new(90000, 900000, 90000)
+			RootPart.RotVelocity = Vector3.new(900000, 900000, 900000)
+		end
+
+		local SFBasePart = function(BasePart)
+			local TimeToWait = 2
+			local Time = tick()
+			local Angle = 0
+			repeat
+				if IsAlreadyFlung(TargetPlayer) then
+					break
+				end
+				if RootPart and THumanoid then
+					if BasePart.Velocity.Magnitude < 50 then
+						Angle = Angle + 100
+						FPos(BasePart, CFrame.new(0, 1.5, 0) + THumanoid.MoveDirection * BasePart.Velocity.Magnitude / 1.25, CFrame.Angles(math.rad(Angle), 0, 0))
+						task.wait()
+						FPos(BasePart, CFrame.new(0, -1.5, 0) + THumanoid.MoveDirection * BasePart.Velocity.Magnitude / 1.25, CFrame.Angles(math.rad(Angle), 0, 0))
+						task.wait()
+						FPos(BasePart, CFrame.new(0, 1.5, 0) + THumanoid.MoveDirection, CFrame.Angles(math.rad(Angle), 0, 0))
+						task.wait()
+					else
+						FPos(BasePart, CFrame.new(0, 1.5, THumanoid.WalkSpeed), CFrame.Angles(math.rad(90), 0, 0))
+						task.wait()
+						FPos(BasePart, CFrame.new(0, -1.5, -THumanoid.WalkSpeed), CFrame.Angles(0, 0, 0))
+						task.wait()
+					end
+				end
+			until Time + TimeToWait < tick() or not FlingActive
+		end
+
+		workspace.FallenPartsDestroyHeight = 0 / 0
+		local BV_Ex = Instance.new("BodyVelocity", RootPart)
+		BV_Ex.Velocity = Vector3.new(0, 0, 0)
+		BV_Ex.MaxForce = Vector3.new(9e9, 9e9, 9e9)
+		Humanoid:SetStateEnabled(Enum.HumanoidStateType.Seated, false)
+
+		if TRootPart then
+			SFBasePart(TRootPart)
+		elseif THead then
+			SFBasePart(THead)
+		elseif Handle then
+			SFBasePart(Handle)
+		end
+
+		BV_Ex:Destroy()
+		Humanoid:SetStateEnabled(Enum.HumanoidStateType.Seated, true)
+		workspace.CurrentCamera.CameraSubject = Humanoid
+
+		if getgenv().OldPos then
+			repeat
+				RootPart.CFrame = getgenv().OldPos * CFrame.new(0, 0.5, 0)
+				Character:SetPrimaryPartCFrame(getgenv().OldPos * CFrame.new(0, 0.5, 0))
+				Humanoid:ChangeState("GettingUp")
+				for _, part in pairs(Character:GetChildren()) do
+					if part:IsA("BasePart") then
+						part.Velocity, part.RotVelocity = Vector3.new(), Vector3.new()
+					end
+				end
+				task.wait()
+			until (RootPart.Position - getgenv().OldPos.p).Magnitude < 25
+			workspace.FallenPartsDestroyHeight = getgenv().FPDH
+		end
+	end
+end
+
+-- QUEUE MANAGEMENT
+local function Start()
+	if FlingActive then
+		return
+	end
+	local count = 0
+	for _ in pairs(SelectedTargets) do
+		count = count + 1
+	end
+	if count == 0 then
+		return
+	end
+	FlingActive = true
+	StatusLabel.Text = IsArabic and ("نشط: الأهداف " .. count) or ("DARK_CODE99 ACTIVE: Targets " .. count)
+	ForceLightWhiteAll(ScreenGui)
+	task.spawn(function()
+		while FlingActive do
+			local foundTarget = false
+			for _, p in pairs(SelectedTargets) do
+				if not FlingActive then
+					break
+				end
+				if p and p.Parent and p.Character then
+					foundTarget = true
+					SkidFling(p)
+				end
+			end
+			if not foundTarget or getgenv().SinglePass then
+				FlingActive = false
+				break
+			end
+			task.wait(0.1)
+		end
+		FlingActive = false
+		getgenv().SinglePass = false
+		ApplyTranslations()
+	end)
+end
+
+local function Stop()
+	FlingActive = false
+	AutoFlingAllEnabled = false
+	FlingAllToggleBtn.BackgroundColor3 = BLACK_BTN
+	getgenv().SinglePass = false
+	ApplyTranslations()
+end
+
+-- PLAYER LIST MANAGEMENT (WITH PLAYER HEADSHOTS)
+local function RefreshList()
+	for _, child in ipairs(PlayerSelection:GetChildren()) do
+		if child:IsA("TextButton") then
+			child:Destroy()
+		end
+	end
+
+	local q = string.lower(SearchText or "")
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p ~= Player then
+			local match = (q == "")
+				or string.find(string.lower(p.Name), q, 1, true)
+				or string.find(string.lower(p.DisplayName), q, 1, true)
+
+			if match then
+				local isSelected = SelectedTargets[p.Name] ~= nil
+				local itemBtn = Instance.new("TextButton")
+				itemBtn.Size = UDim2.new(1, 0, 0, 34)
+				itemBtn.BackgroundColor3 = isSelected and DARK_PURPLE_ACTIVE or BLACK_BTN
+				itemBtn.Font = Enum.Font.GothamBold
+				itemBtn.TextSize = 11
+				itemBtn.TextColor3 = LIGHT_WHITE
+				itemBtn.TextXAlignment = Enum.TextXAlignment.Left
+				itemBtn.Text = "      " .. (isSelected and "✓ " or "+ ") .. p.DisplayName .. " (@" .. p.Name .. ")"
+				itemBtn.ZIndex = 5
+				itemBtn.Parent = PlayerSelection
+				StyleGlass(itemBtn, UDim.new(0, 7), DARK_PURPLE_BRIGHT, 0.3, GLASS_TRANS, DARK_PURPLE_DEEP, BLACK_BG)
+
+				local avatar = Instance.new("ImageLabel")
+				avatar.Size = UDim2.new(0, 26, 0, 26)
+				avatar.Position = UDim2.new(0, 4, 0.5, -13)
+				avatar.BackgroundColor3 = BLACK_BG
+				avatar.BorderSizePixel = 0
+				avatar.ZIndex = 6
+				avatar.Parent = itemBtn
+				Instance.new("UICorner", avatar).CornerRadius = UDim.new(1, 0)
+				local avStroke = Instance.new("UIStroke", avatar)
+				avStroke.Thickness = 1.2
+				avStroke.Color = DARK_PURPLE_BRIGHT
+
+				task.spawn(function()
+					local ok, thumb = pcall(function()
+						return Players:GetUserThumbnailAsync(p.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size100x100)
+					end)
+					if ok and thumb and avatar.Parent then
+						avatar.Image = thumb
+					end
+				end)
+
+				itemBtn.MouseButton1Click:Connect(function()
+					if SelectedTargets[p.Name] then
+						SelectedTargets[p.Name] = nil
+					else
+						SelectedTargets[p.Name] = p
+					end
+					RefreshList()
+				end)
+			end
+		end
+	end
+	ForceLightWhiteAll(ScreenGui)
+end
+
+SearchBox:GetPropertyChangedSignal("Text"):Connect(function()
+	SearchText = SearchBox.Text
+	RefreshList()
+end)
+
+StartBtn.MouseButton1Click:Connect(function()
+	getgenv().SinglePass = false
+	Start()
+end)
+
+StopBtn.MouseButton1Click:Connect(Stop)
+
+SelectAllBtn.MouseButton1Click:Connect(function()
+	SelectedTargets = {}
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p ~= Player and not WhitelistedUsers[p.Name] then
+			SelectedTargets[p.Name] = p
+		end
+	end
+	RefreshList()
+end)
+
+DeselectBtn.MouseButton1Click:Connect(function()
+	SelectedTargets = {}
+	RefreshList()
+end)
+
+NameModeBtn.MouseButton1Click:Connect(function()
+	if NameDisplayMode == "Both" then
+		NameDisplayMode = "Display"
+	elseif NameDisplayMode == "Display" then
+		NameDisplayMode = "User"
+	else
+		NameDisplayMode = "Both"
+	end
+	ApplyTranslations()
+end)
+
+-- PERSISTENT SCAN LOGIC
+local function ToggleFlingAll()
+	AutoFlingAllEnabled = not AutoFlingAllEnabled
+	if AutoFlingAllEnabled then
+		FlingAllToggleBtn.BackgroundColor3 = DARK_PURPLE_ACTIVE
+		SelectedTargets = {}
+		for _, p in pairs(Players:GetPlayers()) do
+			if p ~= Player and not WhitelistedUsers[p.Name] then
+				SelectedTargets[p.Name] = p
+			end
+		end
+		getgenv().SinglePass = false
+		RefreshList()
+		Start()
+	else
+		Stop()
+		SelectedTargets = {}
+		RefreshList()
+	end
+	ApplyTranslations()
+end
+
+FlingAllToggleBtn.MouseButton1Click:Connect(ToggleFlingAll)
+
+-- JOINER LISTENER
+Players.PlayerAdded:Connect(function(newPlayer)
+	if AutoFlingAllEnabled then
+		newPlayer.CharacterAdded:Wait()
+		task.wait(1.5)
+		SelectedTargets[newPlayer.Name] = newPlayer
+		RefreshList()
+		if not FlingActive then
+			Start()
+		end
+	end
+	RefreshList()
+end)
+
+Players.PlayerRemoving:Connect(function(leftPlayer)
+	SelectedTargets[leftPlayer.Name] = nil
+	RefreshList()
+end)
+
+-- ESP MODULE
+local function CreateESP(p)
+	if p == Player then
+		return
+	end
+	local function Setup(char)
+		if not char then
+			return
+		end
+		if char:FindFirstChild("DC99_ESP") then
+			char.DC99_ESP:Destroy()
+		end
+		if char:FindFirstChild("DC99_Name") then
+			char.DC99_Name:Destroy()
+		end
+
+		local Highlight = Instance.new("Highlight")
+		Highlight.Name = "DC99_ESP"
+		Highlight.Adornee = char
+		Highlight.FillColor = ESP_Color
+		Highlight.OutlineColor = ESP_Color
+		Highlight.FillTransparency = 0.55
+		Highlight.OutlineTransparency = 0.1
+		Highlight.Parent = char
+
+		local Bill = Instance.new("BillboardGui")
+		Bill.Name = "DC99_Name"
+		Bill.AlwaysOnTop = true
+		Bill.Size = UDim2.new(0, 160, 0, 36)
+		Bill.ExtentsOffset = Vector3.new(0, 3, 0)
+		Bill.Parent = char
+
+		local Label = Instance.new("TextLabel")
+		Label.Size = UDim2.new(1, 0, 1, 0)
+		Label.BackgroundTransparency = 1
+		Label.Font = Enum.Font.GothamBold
+		Label.TextSize = 13
+		Label.TextColor3 = LIGHT_WHITE
+		Label.Parent = Bill
+
+		local Stroke = Instance.new("UIStroke", Label)
+		Stroke.Thickness = 2
+		Stroke.Color = Color3.new(0, 0, 0)
+
+		RunService.Heartbeat:Connect(function()
+			if not p or not p.Parent or not Label.Parent then
+				return
+			end
+			Label.TextColor3 = LIGHT_WHITE
+			if NameDisplayMode == "Both" then
+				Label.Text = p.DisplayName .. " (@" .. p.Name .. ")"
+			elseif NameDisplayMode == "Display" then
+				Label.Text = p.DisplayName
+			else
+				Label.Text = "@" .. p.Name
+			end
+		end)
+	end
+	if p.Character then
+		Setup(p.Character)
+	end
+	p.CharacterAdded:Connect(Setup)
+end
+
+for _, p in ipairs(Players:GetPlayers()) do
+	CreateESP(p)
+end
+Players.PlayerAdded:Connect(CreateESP)
+
+-- COMMAND PARSER
+local function HandleCommand(msg, speaker)
+	if not WhitelistedUsers[speaker.Name] then
+		return
+	end
+	local args = msg:split(" ")
+	local cmd = args[1]:lower()
+
+	if cmd == ".fling" and args[2] then
+		local targetName = args[2]:lower()
+		if targetName == "all" then
+			AutoFlingAllEnabled = true
+			FlingAllToggleBtn.BackgroundColor3 = DARK_PURPLE_ACTIVE
+			SelectedTargets = {}
+			for _, p in pairs(Players:GetPlayers()) do
+				if p ~= Player and p ~= speaker and not WhitelistedUsers[p.Name] then
+					SelectedTargets[p.Name] = p
+				end
+			end
+			getgenv().SinglePass = false
+			RefreshList()
+			Start()
+			ApplyTranslations()
+		else
+			for _, p in pairs(Players:GetPlayers()) do
+				if p.Name:lower():sub(1, #targetName) == targetName or p.DisplayName:lower():sub(1, #targetName) == targetName then
+					SelectedTargets = { [p.Name] = p }
+					getgenv().SinglePass = true
+					RefreshList()
+					Start()
+					break
+				end
+			end
+		end
+	elseif cmd == ".stopfling" then
+		Stop()
+	end
+end
+
+if TextChatService.ChatVersion == Enum.ChatVersion.TextChatService then
+	TextChatService.MessageReceived:Connect(function(textChatMessage)
+		if textChatMessage.TextSource then
+			local speaker = Players:GetPlayerByUserId(textChatMessage.TextSource.UserId)
+			if speaker then
+				HandleCommand(textChatMessage.Text, speaker)
+			end
+		end
+	end)
+else
+	for _, p in ipairs(Players:GetPlayers()) do
+		p.Chatted:Connect(function(msg)
+			HandleCommand(msg, p)
+		end)
+	end
+	Players.PlayerAdded:Connect(function(p)
+		p.Chatted:Connect(function(msg)
+			HandleCommand(msg, p)
+		end)
+	end)
+end
+
+-- KEYBINDS HANDLER
+UIS.InputBegan:Connect(function(input, gameProcessed)
+	if SettingKey then
+		if input.UserInputType == Enum.UserInputType.Keyboard then
+			FlingKeybind = input.KeyCode
+			SettingKey = false
+			ApplyTranslations()
+		end
+		return
+	end
+
+	if FlySettingKey then
+		if input.UserInputType == Enum.UserInputType.Keyboard then
+			FlyKeybind = input.KeyCode
+			FlySettingKey = false
+			ApplyTranslations()
+		end
+		return
+	end
+
+	if gameProcessed then
+		return
+	end
+
+	if input.KeyCode == FlingKeybind then
+		if FlingActive then
+			Stop()
+		else
+			getgenv().SinglePass = false
+			Start()
+		end
+	elseif input.KeyCode == FlyKeybind then
+		ToggleFly()
+	elseif input.KeyCode == UI_ToggleKey then
+		MainFrame.Visible = not MainFrame.Visible
+		OpenBtn.Visible = not MainFrame.Visible
+	end
+end)
+
+CloseBtn.MouseButton1Click:Connect(function()
+	MainFrame.Visible = false
+	OpenBtn.Visible = true
+end)
+
+OpenBtn.MouseButton1Click:Connect(function()
+	MainFrame.Visible = true
+	OpenBtn.Visible = false
+end)
+
+RefreshList()
+ApplyTranslations()
