@@ -1,0 +1,376 @@
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+
+local plr = Players.LocalPlayer
+
+local function SafeMount(gui)
+	local ok = false
+	if gethui then
+		ok = pcall(function()
+			local h = gethui()
+			if h:FindFirstChild(gui.Name) then
+				h[gui.Name]:Destroy()
+			end
+			gui.Parent = h
+		end)
+	end
+	if not ok then
+		ok = pcall(function()
+			local cg = game:GetService("CoreGui")
+			if cg:FindFirstChild(gui.Name) then
+				cg[gui.Name]:Destroy()
+			end
+			gui.Parent = cg
+		end)
+	end
+	if not ok then
+		local pg = plr:WaitForChild("PlayerGui")
+		if pg:FindFirstChild(gui.Name) then
+			pg[gui.Name]:Destroy()
+		end
+		gui.Parent = pg
+	end
+end
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "DC99_SpeedSpam"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+SafeMount(ScreenGui)
+
+local RABBIT_IMAGE = "rbxassetid://115147218676753"
+
+local DC99Btn = Instance.new("ImageButton")
+DC99Btn.Name = "DC99FloatingBtn"
+DC99Btn.Parent = ScreenGui
+DC99Btn.Size = UDim2.new(0, 56, 0, 56)
+DC99Btn.Position = UDim2.new(0.84, 0, 0.18, 0)
+DC99Btn.BackgroundColor3 = Color3.fromRGB(14, 10, 12)
+DC99Btn.BorderSizePixel = 0
+DC99Btn.Image = RABBIT_IMAGE
+DC99Btn.ScaleType = Enum.ScaleType.Crop
+DC99Btn.Active = true
+
+Instance.new("UICorner", DC99Btn).CornerRadius = UDim.new(1, 0)
+
+local DC99Stroke = Instance.new("UIStroke")
+DC99Stroke.Color = Color3.fromRGB(220, 25, 40)
+DC99Stroke.Thickness = 2
+DC99Stroke.Parent = DC99Btn
+
+local DC99Tag = Instance.new("TextLabel")
+DC99Tag.Parent = DC99Btn
+DC99Tag.Size = UDim2.new(1, 6, 0, 16)
+DC99Tag.Position = UDim2.new(0.5, 0, 1, -12)
+DC99Tag.AnchorPoint = Vector2.new(0.5, 0)
+DC99Tag.BackgroundColor3 = Color3.fromRGB(165, 16, 28)
+DC99Tag.BorderSizePixel = 0
+DC99Tag.Text = "DC99"
+DC99Tag.TextColor3 = Color3.fromRGB(255, 255, 255)
+DC99Tag.TextSize = 10
+DC99Tag.Font = Enum.Font.GothamBlack
+Instance.new("UICorner", DC99Tag).CornerRadius = UDim.new(0, 5)
+
+local Box = Instance.new("Frame")
+Box.Name = "SpeedSpamBox"
+Box.Parent = ScreenGui
+Box.Size = UDim2.new(0, 236, 0, 124)
+Box.Position = UDim2.new(0.05, 0, 0.25, 0)
+Box.BackgroundColor3 = Color3.fromRGB(11, 11, 13)
+Box.BorderSizePixel = 0
+Box.Active = true
+
+Instance.new("UICorner", Box).CornerRadius = UDim.new(0, 8)
+
+local BoxStroke = Instance.new("UIStroke")
+BoxStroke.Color = Color3.fromRGB(210, 25, 38)
+BoxStroke.Thickness = 1.6
+BoxStroke.Parent = Box
+
+local SpamBtn = Instance.new("TextButton")
+SpamBtn.Parent = Box
+SpamBtn.Size = UDim2.new(1, -16, 0, 44)
+SpamBtn.Position = UDim2.new(0.5, 0, 0, 10)
+SpamBtn.AnchorPoint = Vector2.new(0.5, 0)
+SpamBtn.BackgroundColor3 = Color3.fromRGB(155, 18, 28)
+SpamBtn.BorderSizePixel = 0
+SpamBtn.Text = "SPAM : OFF"
+SpamBtn.TextColor3 = Color3.fromRGB(255, 245, 247)
+SpamBtn.TextSize = 13
+SpamBtn.Font = Enum.Font.GothamBlack
+Instance.new("UICorner", SpamBtn).CornerRadius = UDim.new(0, 6)
+
+local SpamStroke = Instance.new("UIStroke")
+SpamStroke.Color = Color3.fromRGB(245, 50, 65)
+SpamStroke.Thickness = 1.2
+SpamStroke.Parent = SpamBtn
+
+local SpeedBox = Instance.new("TextBox")
+SpeedBox.Parent = Box
+SpeedBox.Size = UDim2.new(1, -16, 0, 36)
+SpeedBox.Position = UDim2.new(0.5, 0, 0, 64)
+SpeedBox.AnchorPoint = Vector2.new(0.5, 0)
+SpeedBox.BackgroundColor3 = Color3.fromRGB(16, 16, 20)
+SpeedBox.BorderSizePixel = 0
+SpeedBox.PlaceholderText = "Type value..."
+SpeedBox.PlaceholderColor3 = Color3.fromRGB(130, 120, 125)
+SpeedBox.Text = ""
+SpeedBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+SpeedBox.TextSize = 11
+SpeedBox.Font = Enum.Font.GothamBold
+SpeedBox.ClearTextOnFocus = false
+Instance.new("UICorner", SpeedBox).CornerRadius = UDim.new(0, 6)
+
+local function MakeDraggable(guiObj)
+	local dragging = false
+	local dragInput, dragStart, startPos
+
+	guiObj.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			dragStart = input.Position
+			startPos = guiObj.Position
+
+			input.Changed:Connect(function()
+				if input.UserInputState == Enum.UserInputState.End then
+					dragging = false
+				end
+			end)
+		end
+	end)
+
+	guiObj.InputChanged:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+			dragInput = input
+		end
+	end)
+
+	UserInputService.InputChanged:Connect(function(input)
+		if dragging and input == dragInput then
+			local delta = input.Position - dragStart
+			guiObj.Position = UDim2.new(
+				startPos.X.Scale,
+				startPos.X.Offset + delta.X,
+				startPos.Y.Scale,
+				startPos.Y.Offset + delta.Y
+			)
+		end
+	end)
+end
+
+MakeDraggable(Box)
+MakeDraggable(DC99Btn)
+
+local running = false
+local loopToken = 0
+local CachedEvents = {}
+local CachedFuncs = {}
+local LastScan = 0
+
+local BlockedKeywords = {
+	"portal",
+	"teleport",
+	"tp",
+	"gate",
+	"door",
+	"zone",
+	"area",
+	"world",
+	"island",
+	"travel",
+	"warp",
+	"shop",
+	"buy",
+	"gamepass",
+	"robux",
+	"trade",
+	"gift",
+	"rebirth",
+	"egg",
+	"pet",
+	"aura",
+	"spin",
+	"daily",
+	"code",
+	"setting"
+}
+
+local function IsBlockedRemote(obj)
+	local nameLower = string.lower(obj.Name)
+	local fullLower = string.lower(obj:GetFullName())
+	for _, word in ipairs(BlockedKeywords) do
+		if string.find(nameLower, word, 1, true) or string.find(fullLower, word, 1, true) then
+			return true
+		end
+	end
+	return false
+end
+
+local function GetSpeedMultiplier()
+	local n = tonumber(SpeedBox.Text)
+	if not n or n <= 0 then
+		return 6
+	end
+	return math.clamp(math.floor(math.log10(n + 1) * 14), 6, 80)
+end
+
+local function ScanPlayersOnlyRemotes(force)
+	if not force and (os.clock() - LastScan) < 3 then
+		return CachedEvents, CachedFuncs
+	end
+	LastScan = os.clock()
+
+	local events = {}
+	local funcs = {}
+	local seen = {}
+
+	local function scan(root)
+		if not root then
+			return
+		end
+		local ok, desc = pcall(function()
+			return root:GetDescendants()
+		end)
+		if not ok or not desc then
+			return
+		end
+		for _, d in ipairs(desc) do
+			if not seen[d] then
+				seen[d] = true
+				if not IsBlockedRemote(d) then
+					if d:IsA("RemoteEvent") then
+						table.insert(events, d)
+					elseif d:IsA("RemoteFunction") then
+						table.insert(funcs, d)
+					end
+				end
+			end
+		end
+	end
+
+	for _, p in ipairs(Players:GetPlayers()) do
+		scan(p)
+		scan(p:FindFirstChildOfClass("Backpack"))
+		scan(p:FindFirstChild("StarterGear"))
+		if p.Character then
+			scan(p.Character)
+		end
+	end
+
+	CachedEvents = events
+	CachedFuncs = funcs
+	return events, funcs
+end
+
+local function GetOtherPlayerTargets()
+	local targets = {}
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p ~= plr and p.Character then
+			local hrp = p.Character:FindFirstChild("HumanoidRootPart")
+			local hum = p.Character:FindFirstChildOfClass("Humanoid")
+			if hrp or hum then
+				table.insert(targets, {
+					char = p.Character,
+					hrp = hrp,
+					hum = hum
+				})
+			end
+		end
+	end
+	return targets
+end
+
+local function SetOffState()
+	running = false
+	SpamBtn.Text = "SPAM : OFF"
+	SpamBtn.BackgroundColor3 = Color3.fromRGB(155, 18, 28)
+end
+
+local function StartSpam()
+	if running then
+		return
+	end
+	loopToken += 1
+	local myToken = loopToken
+	running = true
+	SpamBtn.Text = "SPAM : ON"
+	SpamBtn.BackgroundColor3 = Color3.fromRGB(35, 135, 75)
+
+	task.spawn(function()
+		while running and loopToken == myToken do
+			local mult = GetSpeedMultiplier()
+			local events, funcs = ScanPlayersOnlyRemotes(false)
+			local targets = GetOtherPlayerTargets()
+
+			for step = 1, mult do
+				if not running or loopToken ~= myToken then
+					break
+				end
+
+				for i = 1, #events do
+					if not running or loopToken ~= myToken then
+						break
+					end
+					local ev = events[i]
+					if ev and ev.Parent then
+						pcall(ev.FireServer, ev)
+						for t = 1, #targets do
+							if not running or loopToken ~= myToken then
+								break
+							end
+							local tgt = targets[t]
+							if tgt.hrp then
+								pcall(ev.FireServer, ev, tgt.hrp)
+							end
+							if tgt.char then
+								pcall(ev.FireServer, ev, tgt.char)
+							end
+						end
+					end
+				end
+
+				for i = 1, #funcs do
+					if not running or loopToken ~= myToken then
+						break
+					end
+					local fn = funcs[i]
+					if fn and fn.Parent then
+						task.spawn(function()
+							pcall(fn.InvokeServer, fn)
+						end)
+					end
+				end
+
+				if (step % 8) == 0 then
+					task.wait(0.03)
+				end
+			end
+
+			if not running or loopToken ~= myToken then
+				break
+			end
+			task.wait(0.1)
+		end
+
+		if loopToken == myToken then
+			SetOffState()
+		end
+	end)
+end
+
+local function StopSpam()
+	loopToken += 1
+	SetOffState()
+end
+
+SpamBtn.MouseButton1Click:Connect(function()
+	if running then
+		StopSpam()
+	else
+		StartSpam()
+	end
+end)
+
+DC99Btn.MouseButton1Click:Connect(function()
+	Box.Visible = not Box.Visible
+end)
