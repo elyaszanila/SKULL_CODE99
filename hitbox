@@ -1,13 +1,7 @@
-local env = {}
+-- إزالة أي نسخة قديمة عشان يشتغل دائماً بدون تعليق
 pcall(function()
-	if type(getgenv) == "function" then
-		env = getgenv()
-	end
-end)
-
-pcall(function()
-	if env.DC99_HBE_Cleanup then
-		env.DC99_HBE_Cleanup()
+	if getgenv().DC99_HBE_Cleanup then
+		getgenv().DC99_HBE_Cleanup()
 	end
 end)
 
@@ -16,33 +10,27 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local CoreGui = game:GetService("CoreGui")
 
-local lPlayer = Players.LocalPlayer or Players.PlayerAdded:Wait()
+local lPlayer = Players.LocalPlayer
 local playerGui = lPlayer:WaitForChild("PlayerGui")
 local camera = workspace.CurrentCamera
 
 local function mountGui(gui)
 	local ok = false
-	if type(gethui) == "function" then
+	if gethui then
 		ok = pcall(function()
 			local h = gethui()
-			if h and h:FindFirstChild(gui.Name) then
-				h[gui.Name]:Destroy()
-			end
+			if h:FindFirstChild(gui.Name) then h[gui.Name]:Destroy() end
 			gui.Parent = h
 		end)
 	end
 	if not ok then
 		ok = pcall(function()
-			if CoreGui:FindFirstChild(gui.Name) then
-				CoreGui[gui.Name]:Destroy()
-			end
+			if CoreGui:FindFirstChild(gui.Name) then CoreGui[gui.Name]:Destroy() end
 			gui.Parent = CoreGui
 		end)
 	end
 	if not ok then
-		if playerGui:FindFirstChild(gui.Name) then
-			playerGui[gui.Name]:Destroy()
-		end
+		if playerGui:FindFirstChild(gui.Name) then playerGui[gui.Name]:Destroy() end
 		gui.Parent = playerGui
 	end
 end
@@ -54,28 +42,37 @@ ScreenGui.IgnoreGuiInset = true
 ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 mountGui(ScreenGui)
 
--- ألوان أخضر غامق مريحة
-local EMERALD_GLOW = Color3.fromRGB(28, 125, 72)
-local EMERALD_BORDER = Color3.fromRGB(22, 96, 56)
-local FOREST_DARK = Color3.fromRGB(12, 34, 22)
-local FOREST_DEEP = Color3.fromRGB(8, 20, 14)
-local BG_MAIN = Color3.fromRGB(8, 15, 11)
-local CARD_BG = Color3.fromRGB(13, 24, 18)
-local INNER_BG = Color3.fromRGB(7, 13, 10)
-local BORDER_SOFT = Color3.fromRGB(24, 62, 41)
-local ON_DARK_GREEN = Color3.fromRGB(18, 92, 52)
-local OFF_DARK_RED = Color3.fromRGB(115, 22, 34)
+local ACCENT = Color3.fromRGB(168, 12, 26)
+local ACCENT_DARK = Color3.fromRGB(132, 8, 20)
+local BTN_RED = Color3.fromRGB(78, 4, 11)
+local BTN_RED_DARK = Color3.fromRGB(28, 2, 5)
+local BG_MAIN = Color3.fromRGB(11, 9, 13)
+local CARD_BG = Color3.fromRGB(22, 16, 20)
+local INNER_BG = Color3.fromRGB(9, 7, 11)
+local BORDER_SUBTLE = Color3.fromRGB(65, 56, 70)
+local ON_COLOR = Color3.fromRGB(32, 135, 72)
+local RED_MARK = Color3.fromRGB(190, 22, 36)
+local GREEN_MARK = Color3.fromRGB(36, 172, 86)
 local WHITE_TEXT = Color3.fromRGB(255, 255, 255)
-local SOFT_MINT = Color3.fromRGB(155, 232, 188)
 
 local function addStroke(obj, color, thickness, transparency)
 	local st = Instance.new("UIStroke")
-	st.Color = color or EMERALD_BORDER
-	st.Thickness = thickness or 1.5
-	st.Transparency = transparency or 0.12
+	st.Color = color or ACCENT
+	st.Thickness = thickness or 1.6
+	st.Transparency = transparency or 0.08
 	st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	st.Parent = obj
 	return st
+end
+
+local function addTextOutline(label, thickness)
+	local ts = Instance.new("UIStroke")
+	ts.Color = Color3.fromRGB(0, 0, 0)
+	ts.Thickness = thickness or 1.2
+	ts.Transparency = 0.25
+	ts.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+	ts.Parent = label
+	return ts
 end
 
 local function addGradient(obj, c1, c2, rot)
@@ -138,71 +135,40 @@ local function trackConn(conn)
 	return conn
 end
 
--- مربع صغير فوق للترجمة بالعربي والإنجليزي
-local TranslateBox = Instance.new("Frame")
-TranslateBox.Name = "AR_EN_TranslateBox"
-TranslateBox.Size = UDim2.new(0, 390, 0, 30)
-TranslateBox.Position = UDim2.new(0.5, -195, 0, 12)
-TranslateBox.BackgroundColor3 = CARD_BG
-TranslateBox.BackgroundTransparency = 0.08
-TranslateBox.BorderSizePixel = 0
-TranslateBox.Active = true
-TranslateBox.ZIndex = 12
-TranslateBox.Parent = ScreenGui
-Instance.new("UICorner", TranslateBox).CornerRadius = UDim.new(0, 8)
-addStroke(TranslateBox, EMERALD_GLOW, 1.5, 0.12)
-addGradient(TranslateBox, FOREST_DARK, FOREST_DEEP, 90)
-makeDraggable(TranslateBox)
-
-local TranslateLabel = Instance.new("TextLabel")
-TranslateLabel.Size = UDim2.new(1, -12, 1, 0)
-TranslateLabel.Position = UDim2.new(0, 6, 0, 0)
-TranslateLabel.BackgroundTransparency = 1
-TranslateLabel.TextColor3 = WHITE_TEXT
-TranslateLabel.Font = Enum.Font.GothamBold
-TranslateLabel.TextSize = 12
-TranslateLabel.TextTruncate = Enum.TextTruncate.AtEnd
-TranslateLabel.Text = "جاهز للعمل  |  Ready — اختر لاعباً أو فعّل الخيارات"
-TranslateLabel.ZIndex = 13
-TranslateLabel.Parent = TranslateBox
-
-local function setTranslation(arText, enText)
-	TranslateLabel.Text = tostring(arText) .. "  |  " .. tostring(enText)
-end
-
 -- زر التبديل العائم
 local ToggleBtn = Instance.new("TextButton")
 ToggleBtn.Name = "ToggleHub"
 ToggleBtn.Size = UDim2.new(0, 114, 0, 34)
 ToggleBtn.Position = UDim2.new(0, 14, 0, 86)
-ToggleBtn.BackgroundColor3 = FOREST_DARK
-ToggleBtn.BackgroundTransparency = 0.06
+ToggleBtn.BackgroundColor3 = BTN_RED
+ToggleBtn.BackgroundTransparency = 0.04
 ToggleBtn.TextColor3 = WHITE_TEXT
 ToggleBtn.Text = "DC99 HBE"
 ToggleBtn.Font = Enum.Font.GothamBlack
-ToggleBtn.TextSize = 13
+ToggleBtn.TextSize = 14
 ToggleBtn.ZIndex = 10
 ToggleBtn.Parent = ScreenGui
-Instance.new("UICorner", ToggleBtn).CornerRadius = UDim.new(0, 8)
-addStroke(ToggleBtn, EMERALD_GLOW, 1.7, 0.1)
-addGradient(ToggleBtn, ON_DARK_GREEN, FOREST_DEEP, 90)
+Instance.new("UICorner", ToggleBtn).CornerRadius = UDim.new(0, 7)
+addStroke(ToggleBtn, ACCENT, 1.8, 0.05)
+addTextOutline(ToggleBtn, 1.2)
+addGradient(ToggleBtn, ACCENT_DARK, BTN_RED_DARK, 90)
 makeDraggable(ToggleBtn)
 
--- الإطار الرئيسي المستطيل المرتب
+-- الإطار الرئيسي المستطيل العريض
 local MainFrame = Instance.new("Frame")
 MainFrame.Name = "MainHub"
-MainFrame.Size = UDim2.new(0, 574, 0, 274)
-MainFrame.Position = UDim2.new(0.5, -287, 0.5, -137)
+MainFrame.Size = UDim2.new(0, 560, 0, 265)
+MainFrame.Position = UDim2.new(0.5, -280, 0.5, -132)
 MainFrame.BackgroundColor3 = BG_MAIN
-MainFrame.BackgroundTransparency = 0.05
+MainFrame.BackgroundTransparency = 0.04
 MainFrame.BorderSizePixel = 0
 MainFrame.Active = true
 MainFrame.Visible = true
 MainFrame.ZIndex = 2
 MainFrame.Parent = ScreenGui
 Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 12)
-addStroke(MainFrame, EMERALD_GLOW, 2.0, 0.1)
-addGradient(MainFrame, FOREST_DARK, BG_MAIN, 135)
+addStroke(MainFrame, ACCENT, 2.2, 0.04)
+addGradient(MainFrame, Color3.fromRGB(24, 5, 9), BG_MAIN, 135)
 makeDraggable(MainFrame)
 
 local InnerFrame = Instance.new("Frame")
@@ -216,9 +182,8 @@ InnerFrame.Active = true
 InnerFrame.ZIndex = 3
 InnerFrame.Parent = MainFrame
 Instance.new("UICorner", InnerFrame).CornerRadius = UDim.new(0, 10)
-addStroke(InnerFrame, BORDER_SOFT, 1.3, 0.18)
+addStroke(InnerFrame, BORDER_SUBTLE, 1.4, 0.15)
 
--- الهيدر العلوي
 local Header = Instance.new("Frame")
 Header.Size = UDim2.new(1, -10, 0, 34)
 Header.Position = UDim2.new(0, 5, 0, 5)
@@ -229,37 +194,38 @@ Header.Active = true
 Header.ZIndex = 4
 Header.Parent = InnerFrame
 Instance.new("UICorner", Header).CornerRadius = UDim.new(0, 8)
-addStroke(Header, EMERALD_BORDER, 1.4, 0.15)
-addGradient(Header, FOREST_DARK, CARD_BG, 90)
+addStroke(Header, ACCENT_DARK, 1.5, 0.1)
+addGradient(Header, Color3.fromRGB(34, 5, 9), CARD_BG, 90)
 
 local Title = Instance.new("TextLabel")
 Title.Size = UDim2.new(1, -46, 1, 0)
 Title.Position = UDim2.new(0, 12, 0, 0)
 Title.BackgroundTransparency = 1
-Title.Text = "DC99  •  EMERALD HITBOX & PLAYERS"
+Title.Text = "DC99  •  HITBOX & PLAYERS PANEL"
 Title.TextColor3 = WHITE_TEXT
 Title.Font = Enum.Font.GothamBlack
-Title.TextSize = 13
+Title.TextSize = 14
 Title.TextXAlignment = Enum.TextXAlignment.Left
 Title.ZIndex = 5
 Title.Parent = Header
+addTextOutline(Title, 1.2)
 
 local CloseBtn = Instance.new("TextButton")
 CloseBtn.Size = UDim2.new(0, 26, 0, 26)
 CloseBtn.Position = UDim2.new(1, -30, 0.5, -13)
-CloseBtn.BackgroundColor3 = FOREST_DARK
-CloseBtn.BackgroundTransparency = 0.06
+CloseBtn.BackgroundColor3 = BTN_RED
+CloseBtn.BackgroundTransparency = 0.04
 CloseBtn.Text = "X"
 CloseBtn.TextColor3 = WHITE_TEXT
 CloseBtn.Font = Enum.Font.GothamBlack
-CloseBtn.TextSize = 13
+CloseBtn.TextSize = 14
 CloseBtn.ZIndex = 6
 CloseBtn.Parent = Header
 Instance.new("UICorner", CloseBtn).CornerRadius = UDim.new(0, 6)
-addStroke(CloseBtn, EMERALD_GLOW, 1.5, 0.12)
-addGradient(CloseBtn, ON_DARK_GREEN, FOREST_DEEP, 90)
+addStroke(CloseBtn, ACCENT, 1.6, 0.05)
+addTextOutline(CloseBtn, 1.2)
+addGradient(CloseBtn, ACCENT_DARK, BTN_RED_DARK, 90)
 
--- فوتر سفلي مريح
 local Footer = Instance.new("Frame")
 Footer.Size = UDim2.new(1, -10, 0, 22)
 Footer.Position = UDim2.new(0, 5, 1, -26)
@@ -270,31 +236,32 @@ Footer.Active = true
 Footer.ZIndex = 4
 Footer.Parent = InnerFrame
 Instance.new("UICorner", Footer).CornerRadius = UDim.new(0, 7)
-addStroke(Footer, EMERALD_BORDER, 1.2, 0.18)
+addStroke(Footer, ACCENT_DARK, 1.2, 0.15)
 
 local FooterLabel = Instance.new("TextLabel")
 FooterLabel.Size = UDim2.new(1, -10, 1, 0)
 FooterLabel.Position = UDim2.new(0, 5, 0, 0)
 FooterLabel.BackgroundTransparency = 1
-FooterLabel.Text = "DC99  |  CONTROLS LEFT  /  PLAYERS RIGHT"
-FooterLabel.TextColor3 = SOFT_MINT
-FooterLabel.TextSize = 11
-FooterLabel.Font = Enum.Font.GothamBold
+FooterLabel.RichText = true
+FooterLabel.Text = '<font color="#FF475A">♛ DC99</font>   <font color="#FFFFFF">LEFT: CONTROLS  |  RIGHT: PLAYERS</font>'
+FooterLabel.TextSize = 12
+FooterLabel.Font = Enum.Font.GothamBlack
 FooterLabel.ZIndex = 5
 FooterLabel.Parent = Footer
+addTextOutline(FooterLabel, 1.2)
 
--- الجهة اليسرى: إعدادات وأزرار مرتبة
+-- الجهة اليسرى: إعدادات السكربت
 local LeftPanel = Instance.new("Frame")
 LeftPanel.Name = "LeftControls"
 LeftPanel.Size = UDim2.new(0.45, -8, 1, -72)
 LeftPanel.Position = UDim2.new(0, 5, 0, 43)
 LeftPanel.BackgroundColor3 = CARD_BG
-LeftPanel.BackgroundTransparency = 0.16
+LeftPanel.BackgroundTransparency = 0.18
 LeftPanel.BorderSizePixel = 0
 LeftPanel.ZIndex = 4
 LeftPanel.Parent = InnerFrame
 Instance.new("UICorner", LeftPanel).CornerRadius = UDim.new(0, 8)
-addStroke(LeftPanel, BORDER_SOFT, 1.2, 0.18)
+addStroke(LeftPanel, BORDER_SUBTLE, 1.2, 0.2)
 
 -- الجهة اليمنى: أسماء اللاعبين بخط واضح وأبيض عادي
 local RightPanel = Instance.new("Frame")
@@ -302,46 +269,43 @@ RightPanel.Name = "RightPlayers"
 RightPanel.Size = UDim2.new(0.55, -8, 1, -72)
 RightPanel.Position = UDim2.new(0.45, 3, 0, 43)
 RightPanel.BackgroundColor3 = CARD_BG
-RightPanel.BackgroundTransparency = 0.16
+RightPanel.BackgroundTransparency = 0.18
 RightPanel.BorderSizePixel = 0
 RightPanel.ZIndex = 4
 RightPanel.Parent = InnerFrame
 Instance.new("UICorner", RightPanel).CornerRadius = UDim.new(0, 8)
-addStroke(RightPanel, EMERALD_BORDER, 1.3, 0.15)
+addStroke(RightPanel, ACCENT_DARK, 1.3, 0.15)
 
-local function createToggle(yPos, labelText, arLabel, initialVal, callback)
+local function createToggle(yPos, labelText, initialVal, callback)
 	local btn = Instance.new("TextButton")
 	btn.Size = UDim2.new(1, -10, 0, 24)
 	btn.Position = UDim2.new(0, 5, 0, yPos)
 	btn.BackgroundTransparency = 0.06
-	btn.Font = Enum.Font.GothamBold
+	btn.Font = Enum.Font.GothamBlack
 	btn.TextSize = 12
 	btn.TextColor3 = WHITE_TEXT
 	btn.ZIndex = 6
 	btn.Parent = LeftPanel
 	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
-	local st = addStroke(btn, EMERALD_BORDER, 1.3, 0.15)
+	local st = addStroke(btn, ACCENT_DARK, 1.3, 0.12)
+	addTextOutline(btn, 1.2)
 
 	local state = initialVal
 	local function refresh()
 		btn.Text = labelText .. " : " .. (state and "ON" or "OFF")
-		btn.BackgroundColor3 = state and ON_DARK_GREEN or INNER_BG
-		st.Color = state and EMERALD_GLOW or BORDER_SOFT
+		btn.BackgroundColor3 = state and ON_COLOR or INNER_BG
+		st.Color = state and Color3.fromRGB(110, 245, 155) or ACCENT_DARK
 	end
 	refresh()
 
 	trackConn(btn.MouseButton1Click:Connect(function()
 		state = not state
 		refresh()
-		setTranslation(
-			arLabel .. (state and " (مفعّل)" : " (معطّل)"),
-			labelText .. ": " .. (state and "ON" : "OFF")
-		)
 		callback(state)
 	end))
 end
 
-local function createInput(xScale, widthOffset, yPos, placeholder, arName, defaultText, callback)
+local function createInput(xScale, widthOffset, yPos, placeholder, defaultText, callback)
 	local box = Instance.new("TextBox")
 	box.Size = UDim2.new(xScale, widthOffset, 0, 24)
 	box.Position = UDim2.new(0, 5, 0, yPos)
@@ -349,35 +313,35 @@ local function createInput(xScale, widthOffset, yPos, placeholder, arName, defau
 	box.BackgroundTransparency = 0.06
 	box.TextColor3 = WHITE_TEXT
 	box.PlaceholderText = placeholder
-	box.PlaceholderColor3 = SOFT_MINT
+	box.PlaceholderColor3 = Color3.fromRGB(205, 195, 202)
 	box.Text = tostring(defaultText)
-	box.Font = Enum.Font.GothamBold
+	box.Font = Enum.Font.GothamBlack
 	box.TextSize = 12
 	box.ClearTextOnFocus = false
 	box.ZIndex = 6
 	box.Parent = LeftPanel
 	Instance.new("UICorner", box).CornerRadius = UDim.new(0, 6)
-	addStroke(box, BORDER_SOFT, 1.2, 0.15)
+	addStroke(box, BORDER_SUBTLE, 1.2, 0.12)
+	addTextOutline(box, 1.2)
 
 	trackConn(box.FocusLost:Connect(function()
-		setTranslation(arName .. ": " .. box.Text, placeholder .. " -> " .. box.Text)
 		callback(box.Text)
 	end))
 	return box
 end
 
-createToggle(5, "HITBOX EXTENDER", "توسيع الهيتبوكس", false, function(v) settingsState.hbeEnabled = v end)
-createToggle(33, "HIGHLIGHT ESP", "إظهار اللاعبين", false, function(v) settingsState.espEnabled = v end)
-createToggle(61, "ONLY SELECTED", "المحددين فقط", false, function(v) settingsState.onlySelected = v end)
-createToggle(89, "CLICK IN GAME", "تحديد باللمس/الماوس", true, function(v) settingsState.clickSelect = v end)
-createToggle(117, "IGNORE TEAM", "تجاهل الفريق", true, function(v) settingsState.ignoreTeam = v end)
+createToggle(5, "HITBOX EXTENDER", false, function(v) settingsState.hbeEnabled = v end)
+createToggle(33, "HIGHLIGHT ESP", false, function(v) settingsState.espEnabled = v end)
+createToggle(61, "ONLY SELECTED", false, function(v) settingsState.onlySelected = v end)
+createToggle(89, "CLICK IN GAME", true, function(v) settingsState.clickSelect = v end)
+createToggle(117, "IGNORE TEAM", true, function(v) settingsState.ignoreTeam = v end)
 
-createInput(0.5, -7, 145, "Size: 12", "الحجم", settingsState.size, function(txt)
+createInput(0.5, -7, 145, "Size: 12", settingsState.size, function(txt)
 	local n = tonumber(txt)
 	if n then settingsState.size = math.clamp(n, 2, 150) end
 end)
 
-local transBox = createInput(0.5, -7, 145, "Trans: 0.6", "الشفافية", settingsState.transparency, function(txt)
+local transBox = createInput(0.5, -7, 145, "Trans: 0.6", settingsState.transparency, function(txt)
 	local n = tonumber(txt)
 	if n then settingsState.transparency = math.clamp(n, 0, 1) end
 end)
@@ -387,28 +351,28 @@ local ListHeader = Instance.new("TextLabel")
 ListHeader.Size = UDim2.new(1, -10, 0, 22)
 ListHeader.Position = UDim2.new(0, 5, 0, 4)
 ListHeader.BackgroundTransparency = 1
-ListHeader.Text = "PLAYERS | اخضر = ON / احمر = OFF"
-ListHeader.TextColor3 = SOFT_MINT
-ListHeader.Font = Enum.Font.GothamBold
-ListHeader.TextSize = 12
+ListHeader.Text = "PLAYERS (GREEN = ON / RED = OFF)"
+ListHeader.TextColor3 = WHITE_TEXT
+ListHeader.Font = Enum.Font.GothamBlack
+ListHeader.TextSize = 13
 ListHeader.TextXAlignment = Enum.TextXAlignment.Left
 ListHeader.ZIndex = 6
 ListHeader.Parent = RightPanel
+addTextOutline(ListHeader, 1.2)
 
 local PlayersListFrame = Instance.new("ScrollingFrame")
 PlayersListFrame.Name = "PlayersSelectorList"
 PlayersListFrame.Size = UDim2.new(1, -10, 1, -32)
 PlayersListFrame.Position = UDim2.new(0, 5, 0, 28)
 PlayersListFrame.BackgroundColor3 = INNER_BG
-PlayersListFrame.BackgroundTransparency = 0.14
+PlayersListFrame.BackgroundTransparency = 0.12
 PlayersListFrame.BorderSizePixel = 0
-PlayersListFrame.ScrollBarThickness = 5
-PlayersListFrame.ScrollBarImageColor3 = EMERALD_GLOW
+PlayersListFrame.ScrollBarThickness = 6
 PlayersListFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
 PlayersListFrame.ZIndex = 6
 PlayersListFrame.Parent = RightPanel
 Instance.new("UICorner", PlayersListFrame).CornerRadius = UDim.new(0, 7)
-addStroke(PlayersListFrame, BORDER_SOFT, 1.2, 0.18)
+addStroke(PlayersListFrame, ACCENT_DARK, 1.3, 0.12)
 
 local listLayout = Instance.new("UIListLayout")
 listLayout.Padding = UDim.new(0, 6)
@@ -423,12 +387,12 @@ local function refreshPlayerButton(plr)
 	local btn = playerButtons[plr]
 	if not btn then return end
 	local isSel = selectedPlayers[plr] == true
-	btn.BackgroundColor3 = isSel and ON_DARK_GREEN or OFF_DARK_RED
+	btn.BackgroundColor3 = isSel and GREEN_MARK or RED_MARK
 	btn.TextColor3 = WHITE_TEXT
 	if plr.DisplayName ~= plr.Name then
-		btn.Text = "  " .. (isSel and "[ON]  " or "[OFF] ") .. plr.DisplayName .. " (@" .. plr.Name .. ")"
+		btn.Text = "  " .. (isSel and "● [ON]  " or "○ [OFF] ") .. plr.DisplayName .. " (@" .. plr.Name .. ")"
 	else
-		btn.Text = "  " .. (isSel and "[ON]  " or "[OFF] ") .. plr.Name
+		btn.Text = "  " .. (isSel and "● [ON]  " or "○ [OFF] ") .. plr.Name
 	end
 end
 
@@ -436,10 +400,6 @@ local function togglePlayer(plr)
 	if not plr or plr == lPlayer then return end
 	selectedPlayers[plr] = not (selectedPlayers[plr] == true)
 	refreshPlayerButton(plr)
-	setTranslation(
-		(selectedPlayers[plr] and "تم تحديد اللاعب: " or "تم إلغاء تحديد: ") .. plr.DisplayName,
-		(selectedPlayers[plr] and "Selected: " or "Unselected: ") .. plr.Name
-	)
 end
 
 local function addPlayerToList(plr)
@@ -449,17 +409,18 @@ local function addPlayerToList(plr)
 	local btn = Instance.new("TextButton")
 	btn.Name = plr.Name
 	btn.Size = UDim2.new(1, -12, 0, 34)
-	btn.BackgroundColor3 = OFF_DARK_RED
-	btn.BackgroundTransparency = 0.06
+	btn.BackgroundColor3 = RED_MARK
+	btn.BackgroundTransparency = 0.04
 	btn.TextColor3 = WHITE_TEXT
-	btn.Font = Enum.Font.GothamBold
+	btn.Font = Enum.Font.GothamBlack
 	btn.TextSize = 15
 	btn.TextXAlignment = Enum.TextXAlignment.Left
 	btn.TextTruncate = Enum.TextTruncate.AtEnd
 	btn.ZIndex = 7
 	btn.Parent = PlayersListFrame
 	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
-	addStroke(btn, BORDER_SOFT, 1.2, 0.25)
+	addStroke(btn, ACCENT_DARK, 1.2, 0.25)
+	addTextOutline(btn, 1.2)
 
 	trackConn(btn.MouseButton1Click:Connect(function()
 		togglePlayer(plr)
@@ -520,8 +481,8 @@ local function updateCharacter(plr)
 	local hl = highlights[plr]
 	if not hl then
 		hl = Instance.new("Highlight")
-		hl.FillTransparency = 0.52
-		hl.OutlineTransparency = 0.1
+		hl.FillTransparency = 0.5
+		hl.OutlineTransparency = 0
 		pcall(function() hl.Parent = CoreGui end)
 		if not hl.Parent then hl.Parent = playerGui end
 		highlights[plr] = hl
@@ -529,10 +490,10 @@ local function updateCharacter(plr)
 
 	local isSel = selectedPlayers[plr] == true
 	if isSel then
-		hl.FillColor = Color3.fromRGB(28, 155, 82)
-		hl.OutlineColor = SOFT_MINT
+		hl.FillColor = Color3.fromRGB(36, 172, 86)
+		hl.OutlineColor = Color3.fromRGB(165, 255, 195)
 	else
-		hl.FillColor = Color3.fromRGB(165, 26, 40)
+		hl.FillColor = Color3.fromRGB(190, 22, 36)
 		hl.OutlineColor = WHITE_TEXT
 	end
 
@@ -613,15 +574,10 @@ end))
 
 trackConn(CloseBtn.MouseButton1Click:Connect(function()
 	MainFrame.Visible = false
-	setTranslation("تم إخفاء القائمة", "Menu Hidden")
 end))
 
 trackConn(ToggleBtn.MouseButton1Click:Connect(function()
 	MainFrame.Visible = not MainFrame.Visible
-	setTranslation(
-		MainFrame.Visible and "تم إظهار القائمة" or "تم إخفاء القائمة",
-		MainFrame.Visible and "Menu Shown" or "Menu Hidden"
-	)
 end))
 
 local hbConn = trackConn(RunService.Heartbeat:Connect(function()
@@ -632,7 +588,7 @@ local hbConn = trackConn(RunService.Heartbeat:Connect(function()
 	end
 end))
 
-env.DC99_HBE_Cleanup = function()
+getgenv().DC99_HBE_Cleanup = function()
 	pcall(function() hbConn:Disconnect() end)
 	for _, c in ipairs(connections) do
 		pcall(function() c:Disconnect() end)
