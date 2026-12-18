@@ -1,6 +1,7 @@
 --[[
-	🐴 LEGENDARY HORSE — Delta & Xeno Standalone Edition
+	🐴 LEGENDARY HORSE — Universal Standalone Edition (Delta & Xeno / PC & Mobile)
 	H = إظهار/إخفاء الحصان | F = طيران | E/Q = طلوع/نزول | U = إخفاء الواجهة
+	يدعم عصا التحكم على الهاتف (Touch Joystick) + كيبورد الكمبيوتر (WASD)
 ]]
 
 local Players = game:GetService("Players")
@@ -17,7 +18,7 @@ end
 ------------------------------------------------------------------
 -- ⚙️ الإعدادات
 ------------------------------------------------------------------
-local S = 1.5
+local S = 1.5 -- حجم الحصان
 
 local CONFIG = {
 	GroundSpeed = 75,
@@ -36,6 +37,7 @@ local CONFIG = {
 	StandHeight = 4.8 * S,
 }
 
+-- 🎨 الألوان
 local PEARL = Color3.fromRGB(240, 244, 255)
 local GOLD = Color3.fromRGB(255, 196, 64)
 local CYAN = Color3.fromRGB(110, 220, 255)
@@ -59,21 +61,14 @@ local PALETTE = {
 }
 
 local function getUiParent()
+	local pg = player:FindFirstChildOfClass("PlayerGui") or player:WaitForChild("PlayerGui", 10)
+	if pg then
+		return pg
+	end
 	local ok, coreGui = pcall(function()
 		return game:GetService("CoreGui")
 	end)
-	if ok and coreGui then
-		local canUse = pcall(function()
-			local probe = Instance.new("Folder")
-			probe.Name = "_lh_probe"
-			probe.Parent = coreGui
-			probe:Destroy()
-		end)
-		if canUse then
-			return coreGui
-		end
-	end
-	return player:WaitForChild("PlayerGui")
+	return (ok and coreGui) or Workspace
 end
 
 ------------------------------------------------------------------
@@ -105,6 +100,7 @@ local state = {
 	moveDir = Vector3.zero,
 	moveStamp = 0,
 	panelVisible = true,
+	savedWalkSpeed = nil,
 }
 
 local function refreshFilter()
@@ -129,6 +125,9 @@ local function angleDiff(a, b)
 	return (a - b + math.pi) % (2 * math.pi) - math.pi
 end
 
+------------------------------------------------------------------
+-- 🧱 أدوات بناء الحصان
+------------------------------------------------------------------
 local function sc(cf)
 	local p = cf.Position
 	return CFrame.new(p * S) * (CFrame.new(-p) * cf)
@@ -187,6 +186,9 @@ local function mountHorse(role)
 	if not hum or not hrp or hum.Health <= 0 then
 		return
 	end
+	if state.savedWalkSpeed == nil then
+		state.savedWalkSpeed = hum.WalkSpeed
+	end
 	state.mounted = true
 	state.seatRole = role or "driver"
 	hum.PlatformStand = true
@@ -206,9 +208,13 @@ local function dismountHorse()
 	if hum then
 		hum.Sit = false
 		hum.PlatformStand = false
+		if state.savedWalkSpeed then
+			hum.WalkSpeed = state.savedWalkSpeed
+		end
 	end
+	state.savedWalkSpeed = nil
 	if wasMounted and hrp and state.horse and state.horse.body then
-		hrp.CFrame = state.horse.body.CFrame * CFrame.new(-4 * S, 2.2 * S, 0)
+		hrp.CFrame = state.horse.body.CFrame * CFrame.new(-4 * S, 2.5 * S, 0)
 	end
 end
 
@@ -217,7 +223,7 @@ local function addPrompt(seat, actionText, key, uiOffset, role)
 	prompt.ActionText = actionText
 	prompt.ObjectText = "Legendary Horse"
 	prompt.HoldDuration = 0
-	prompt.MaxActivationDistance = 20
+	prompt.MaxActivationDistance = 24
 	prompt.RequiresLineOfSight = false
 	prompt.KeyboardKeyCode = key
 	prompt.UIOffset = uiOffset
@@ -237,7 +243,9 @@ end
 local function buildHorse(owner)
 	local model = Instance.new("Model")
 	model.Name = owner.Name .. "_LegendaryHorse"
-	model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	pcall(function()
+		model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	end)
 
 	local body = newPart("Body", Vector3.new(1.6, 2.6, 7.2), BROWN, nil, model)
 	body.Anchored = true
@@ -361,13 +369,8 @@ local function buildHorse(owner)
 		local hoof = newPart("Hoof" .. i, Vector3.new(0.6, 0.3, 0.7), Color3.fromRGB(20, 18, 18), Enum.Material.Slate, model)
 		attach(hoof, lower, CFrame.new(0, -0.9, -0.05))
 		legs[i] = {
-			hip = hipMotor,
-			knee = kneeMotor,
-			hipC0 = hipMotor.C0,
-			kneeC0 = kneeMotor.C0,
-			front = d.front,
-			off = d.off,
-			walkOff = d.walk,
+			hip = hipMotor, knee = kneeMotor, hipC0 = hipMotor.C0, kneeC0 = kneeMotor.C0,
+			front = d.front, off = d.off, walkOff = d.walk,
 		}
 	end
 
@@ -607,7 +610,7 @@ local function despawnHorse()
 end
 
 ------------------------------------------------------------------
--- 🏇 وضعية الجلوس على الحصان (R15)
+-- 🏇 وضعية الجلوس (R15)
 ------------------------------------------------------------------
 local POSE_JOINTS = {
 	Waist = true, Neck = true,
@@ -866,7 +869,7 @@ local function stepHorse(dt)
 end
 
 ------------------------------------------------------------------
--- 🎛️ الواجهة
+-- 🎛️ الواجهة (متوافقة مع الهاتف والكمبيوتر)
 ------------------------------------------------------------------
 local ON_COLOR = Color3.fromRGB(52, 170, 150)
 local OFF_COLOR = Color3.fromRGB(70, 66, 94)
@@ -942,6 +945,8 @@ end
 local gui = Instance.new("ScreenGui")
 gui.Name = "LegendaryHorseUI"
 gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Parent = uiParent
 
 local panel = Instance.new("Frame")
@@ -1139,12 +1144,8 @@ UserInputService.InputEnded:Connect(function(input)
 		dragging = false
 	end
 end)
-minus.Activated:Connect(function()
-	setSpeedPct(state.speedScale * 100 - 10)
-end)
-plus.Activated:Connect(function()
-	setSpeedPct(state.speedScale * 100 + 10)
-end)
+minus.Activated:Connect(function() setSpeedPct(state.speedScale * 100 - 10) end)
+plus.Activated:Connect(function() setSpeedPct(state.speedScale * 100 + 10) end)
 
 local colorBox = Instance.new("Frame")
 colorBox.LayoutOrder = 5
@@ -1379,7 +1380,7 @@ UserInputService.InputEnded:Connect(function(input)
 end)
 
 ------------------------------------------------------------------
--- 🔁 التحديث والحركة
+-- 🔁 التحديث والحركة (يدعم Joystick الهاتف + WASD)
 ------------------------------------------------------------------
 RunService.RenderStepped:Connect(function(dt)
 	dt = math.min(dt, 0.1)
@@ -1392,15 +1393,21 @@ RunService.RenderStepped:Connect(function(dt)
 	local h = state.horse
 	if h then
 		if state.mounted and state.seatRole == "driver" then
-			local cam = Workspace.CurrentCamera
+			local char = player.Character
+			local hum = char and char:FindFirstChildOfClass("Humanoid")
 			local moveVec = Vector3.zero
-			if cam then
-				if UserInputService:IsKeyDown(Enum.KeyCode.W) then moveVec += cam.CFrame.LookVector end
-				if UserInputService:IsKeyDown(Enum.KeyCode.S) then moveVec -= cam.CFrame.LookVector end
-				if UserInputService:IsKeyDown(Enum.KeyCode.D) then moveVec += cam.CFrame.RightVector end
-				if UserInputService:IsKeyDown(Enum.KeyCode.A) then moveVec -= cam.CFrame.RightVector end
+			if hum and hum.MoveDirection.Magnitude > 0.05 then
+				moveVec = Vector3.new(hum.MoveDirection.X, 0, hum.MoveDirection.Z)
+			else
+				local cam = Workspace.CurrentCamera
+				if cam then
+					if UserInputService:IsKeyDown(Enum.KeyCode.W) then moveVec += cam.CFrame.LookVector end
+					if UserInputService:IsKeyDown(Enum.KeyCode.S) then moveVec -= cam.CFrame.LookVector end
+					if UserInputService:IsKeyDown(Enum.KeyCode.D) then moveVec += cam.CFrame.RightVector end
+					if UserInputService:IsKeyDown(Enum.KeyCode.A) then moveVec -= cam.CFrame.RightVector end
+					moveVec = Vector3.new(moveVec.X, 0, moveVec.Z)
+				end
 			end
-			moveVec = Vector3.new(moveVec.X, 0, moveVec.Z)
 			if moveVec.Magnitude > 0.01 then
 				state.moveDir = moveVec.Unit
 				state.moveStamp = os.clock()
@@ -1416,9 +1423,10 @@ end)
 player.CharacterAdded:Connect(function()
 	state.mounted = false
 	state.seatRole = nil
+	state.savedWalkSpeed = nil
 	state.horse = nil
 	table.clear(posed)
-	task.wait(0.4)
+	task.wait(0.5)
 	if state.enabled then
 		spawnHorse()
 	end
