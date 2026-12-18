@@ -1,0 +1,1430 @@
+--[[
+	🐴 LEGENDARY HORSE — Delta & Xeno Standalone Edition
+	H = إظهار/إخفاء الحصان | F = طيران | E/Q = طلوع/نزول | U = إخفاء الواجهة
+]]
+
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
+
+local player = Players.LocalPlayer
+if not player then
+	return
+end
+
+------------------------------------------------------------------
+-- ⚙️ الإعدادات
+------------------------------------------------------------------
+local S = 1.5
+
+local CONFIG = {
+	GroundSpeed = 75,
+	FlySpeed = 140,
+	Acceleration = 55,
+	Braking = 110,
+	TurnSpeed = 3.2,
+	FlyHeight = 22,
+	MinFlyHeight = 5,
+	MaxFlyHeight = 250,
+	ClimbSpeed = 40,
+	FollowDistance = 10,
+	FollowSide = -5,
+	StopDistance = 4,
+	TeleportDistance = 160,
+	StandHeight = 4.8 * S,
+}
+
+local PEARL = Color3.fromRGB(240, 244, 255)
+local GOLD = Color3.fromRGB(255, 196, 64)
+local CYAN = Color3.fromRGB(110, 220, 255)
+local SADDLE = Color3.fromRGB(95, 45, 30)
+local BROWN = Color3.fromRGB(104, 62, 34)
+local BELLYC = Color3.fromRGB(150, 98, 60)
+local BLACK = Color3.fromRGB(26, 22, 22)
+local MUZZLEC = Color3.fromRGB(48, 34, 30)
+local WHITE = Color3.fromRGB(255, 255, 255)
+local EMBER = Color3.fromRGB(255, 150, 50)
+local UNI = {
+	body = Color3.fromRGB(255, 170, 205),
+	belly = Color3.fromRGB(255, 215, 232),
+	legs = Color3.fromRGB(255, 240, 247),
+	glow = Color3.fromRGB(255, 150, 205),
+	mane = { Color3.fromRGB(255, 125, 185), Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 190, 220) },
+}
+local PALETTE = {
+	Color3.fromRGB(104, 62, 34), Color3.fromRGB(150, 78, 38), Color3.fromRGB(214, 172, 104), Color3.fromRGB(235, 185, 60), Color3.fromRGB(26, 22, 22),
+	Color3.fromRGB(125, 128, 138), Color3.fromRGB(240, 240, 245), Color3.fromRGB(165, 38, 50), Color3.fromRGB(40, 56, 120), Color3.fromRGB(112, 62, 165),
+}
+
+local function getUiParent()
+	local ok, coreGui = pcall(function()
+		return game:GetService("CoreGui")
+	end)
+	if ok and coreGui then
+		local canUse = pcall(function()
+			local probe = Instance.new("Folder")
+			probe.Name = "_lh_probe"
+			probe.Parent = coreGui
+			probe:Destroy()
+		end)
+		if canUse then
+			return coreGui
+		end
+	end
+	return player:WaitForChild("PlayerGui")
+end
+
+------------------------------------------------------------------
+-- 🔌 الأساسيات المحلية
+------------------------------------------------------------------
+local horseFolder = Workspace:FindFirstChild("LegendaryHorses")
+if not horseFolder then
+	horseFolder = Instance.new("Folder")
+	horseFolder.Name = "LegendaryHorses"
+	horseFolder.Parent = Workspace
+end
+
+local rayParams = RaycastParams.new()
+rayParams.FilterType = Enum.RaycastFilterType.Exclude
+rayParams.RespectCanCollide = true
+
+local state = {
+	enabled = true,
+	flying = false,
+	unicorn = false,
+	speedScale = 1,
+	colors = { Body = 1, Legs = 5, Mane = 5 },
+	horse = nil,
+	lastToggle = 0,
+	mounted = false,
+	seatRole = nil, -- "driver" | "passenger" | nil
+	upHeld = false,
+	downHeld = false,
+	moveDir = Vector3.zero,
+	moveStamp = 0,
+	panelVisible = true,
+}
+
+local function refreshFilter()
+	local filter = { horseFolder }
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p.Character then
+			table.insert(filter, p.Character)
+		end
+	end
+	rayParams.FilterDescendantsInstances = filter
+end
+
+local function flat(v)
+	local f = Vector3.new(v.X, 0, v.Z)
+	if f.Magnitude < 1e-3 then
+		return Vector3.new(0, 0, -1)
+	end
+	return f.Unit
+end
+
+local function angleDiff(a, b)
+	return (a - b + math.pi) % (2 * math.pi) - math.pi
+end
+
+local function sc(cf)
+	local p = cf.Position
+	return CFrame.new(p * S) * (CFrame.new(-p) * cf)
+end
+
+local function newPart(name, size, color, material, parent)
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Size = size * S
+	p.Color = color
+	p.Material = material or Enum.Material.SmoothPlastic
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Massless = true
+	p.Anchored = false
+	p.CastShadow = true
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Parent = parent
+	return p
+end
+
+local function weld(a, b)
+	local w = Instance.new("WeldConstraint")
+	w.Part0 = a
+	w.Part1 = b
+	w.Parent = a
+end
+
+local function attach(part, parentPart, localCF)
+	part.CFrame = parentPart.CFrame * sc(localCF)
+	weld(parentPart, part)
+end
+
+local function joint(name, p0, p1, c0, c1)
+	local m = Instance.new("Motor6D")
+	m.Name = name
+	m.Part0 = p0
+	m.Part1 = p1
+	m.C0 = sc(c0)
+	m.C1 = sc(c1)
+	m.Parent = p0
+	p1.CFrame = p0.CFrame * m.C0 * m.C1:Inverse()
+	return m
+end
+
+local function mountHorse(role)
+	local h = state.horse
+	if not h then
+		return
+	end
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	if not hum or not hrp or hum.Health <= 0 then
+		return
+	end
+	state.mounted = true
+	state.seatRole = role or "driver"
+	hum.PlatformStand = true
+	hum.Sit = true
+end
+
+local function dismountHorse()
+	local wasMounted = state.mounted
+	state.mounted = false
+	state.seatRole = nil
+	state.moveDir = Vector3.zero
+	state.upHeld = false
+	state.downHeld = false
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	if hum then
+		hum.Sit = false
+		hum.PlatformStand = false
+	end
+	if wasMounted and hrp and state.horse and state.horse.body then
+		hrp.CFrame = state.horse.body.CFrame * CFrame.new(-4 * S, 2.2 * S, 0)
+	end
+end
+
+local function addPrompt(seat, actionText, key, uiOffset, role)
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = actionText
+	prompt.ObjectText = "Legendary Horse"
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = 20
+	prompt.RequiresLineOfSight = false
+	prompt.KeyboardKeyCode = key
+	prompt.UIOffset = uiOffset
+	prompt.Exclusivity = Enum.ProximityPromptExclusivity.AlwaysShow
+	prompt.Parent = seat
+	prompt.Triggered:Connect(function(plr)
+		if plr == player and not state.mounted then
+			mountHorse(role)
+		end
+	end)
+	return prompt
+end
+
+------------------------------------------------------------------
+-- 🐎 بناء الحصان الأسطوري
+------------------------------------------------------------------
+local function buildHorse(owner)
+	local model = Instance.new("Model")
+	model.Name = owner.Name .. "_LegendaryHorse"
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+
+	local body = newPart("Body", Vector3.new(1.6, 2.6, 7.2), BROWN, nil, model)
+	body.Anchored = true
+	model.PrimaryPart = body
+
+	local chest = newPart("Chest", Vector3.new(1.8, 2.9, 2.4), BROWN, nil, model)
+	attach(chest, body, CFrame.new(0, 0.1, -2.7))
+	local rump = newPart("Rump", Vector3.new(1.8, 2.8, 2.6), BROWN, nil, model)
+	attach(rump, body, CFrame.new(0, 0.1, 2.8))
+	local withers = newPart("Withers", Vector3.new(0.8, 0.5, 1.5), BROWN, nil, model)
+	attach(withers, body, CFrame.new(0, 1.5, -2.0))
+	local belly = newPart("Belly", Vector3.new(1.3, 0.6, 4.0), BELLYC, nil, model)
+	attach(belly, body, CFrame.new(0, -1.15, 0))
+
+	for _, side in ipairs({ -1, 1 }) do
+		local shoulder = newPart("Shoulder", Vector3.new(0.7, 1.9, 1.5), BROWN, nil, model)
+		attach(shoulder, body, CFrame.new(side * 0.7, -0.3, -2.5) * CFrame.Angles(math.rad(10), 0, 0))
+		local haunch = newPart("Haunch", Vector3.new(0.85, 2.1, 2.1), BROWN, nil, model)
+		attach(haunch, body, CFrame.new(side * 0.7, -0.2, 2.9) * CFrame.Angles(math.rad(-12), 0, 0))
+	end
+
+	local neck = newPart("Neck", Vector3.new(0.85, 1.2, 2.6), BROWN, nil, model)
+	local neckMotor = joint("Neck", body, neck, CFrame.new(0, 1.0, -3.2) * CFrame.Angles(math.rad(52), 0, 0), CFrame.new(0, 0, 1.3))
+	local neck2 = newPart("Neck2", Vector3.new(0.7, 0.9, 1.6), BROWN, nil, model)
+	attach(neck2, neck, CFrame.new(0, 0.3, -2.0) * CFrame.Angles(math.rad(-20), 0, 0))
+
+	local manes = {}
+	for i = 0, 7 do
+		local prevM = neck
+		for k = 1, 2 do
+			local last = (k == 2)
+			local sz = 0.26 - k * 0.04
+			local lock = newPart("Mane" .. i .. "_" .. k, Vector3.new(sz, sz, 0.9), last and EMBER or BLACK, last and Enum.Material.Neon or Enum.Material.Fabric, model)
+			if last then
+				lock.CastShadow = false
+			end
+			local c0 = (k == 1) and (CFrame.new(0, 0.62, -1.15 + i * 0.33) * CFrame.Angles(math.rad(-37), 0, 0))
+				or (CFrame.new(0, 0, 0.45) * CFrame.Angles(math.rad(22), 0, 0))
+			local m = joint("Mane" .. i .. "_" .. k, prevM, lock, c0, CFrame.new(0, 0, -0.45))
+			table.insert(manes, { motor = m, c0 = m.C0, idx = i + k * 0.5 })
+			prevM = lock
+		end
+	end
+
+	local head = newPart("Head", Vector3.new(0.5, 0.62, 1.55), BROWN, nil, model)
+	attach(head, neck2, CFrame.new(0, -0.16, -1.2) * CFrame.Angles(math.rad(-50), 0, 0))
+	local muzzle = newPart("Muzzle", Vector3.new(0.4, 0.42, 0.55), MUZZLEC, nil, model)
+	attach(muzzle, head, CFrame.new(0, -0.08, -0.78))
+	local jaw = newPart("Jaw", Vector3.new(0.35, 0.2, 0.95), MUZZLEC, nil, model)
+	attach(jaw, head, CFrame.new(0, -0.34, -0.35))
+	local forelock = newPart("Forelock", Vector3.new(0.2, 0.35, 0.4), BLACK, Enum.Material.Fabric, model)
+	attach(forelock, head, CFrame.new(0, 0.4, 0.3))
+
+	for _, side in ipairs({ -1, 1 }) do
+		local cheek = newPart("Cheek", Vector3.new(0.28, 0.55, 0.8), BROWN, nil, model)
+		attach(cheek, head, CFrame.new(side * 0.26, -0.08, 0.15))
+		local eye = newPart("Eye", Vector3.new(0.14, 0.2, 0.3), WHITE, Enum.Material.Neon, model)
+		eye.CastShadow = false
+		attach(eye, head, CFrame.new(side * 0.27, 0.12, -0.3))
+		local eyeLight = Instance.new("PointLight")
+		eyeLight.Color = WHITE
+		eyeLight.Brightness = 2
+		eyeLight.Range = 7
+		eyeLight.Parent = eye
+		local nostril = newPart("Nostril", Vector3.new(0.08, 0.08, 0.06), BLACK, nil, model)
+		attach(nostril, head, CFrame.new(side * 0.12, -0.05, -1.07))
+		local ear = newPart("Ear", Vector3.new(0.14, 0.4, 0.14), BROWN, nil, model)
+		attach(ear, head, CFrame.new(side * 0.17, 0.45, 0.55) * CFrame.Angles(0.25, 0, -side * 0.2))
+	end
+
+	local horn = {}
+	local hornBase = CFrame.new(0, 0.35, -0.45) * CFrame.Angles(math.rad(50), 0, 0)
+	local hornSegs = { { 0.24, 0.8, 0.4 }, { 0.18, 0.7, 1.15 }, { 0.12, 0.6, 1.8 } }
+	for i, hs in ipairs(hornSegs) do
+		local seg = newPart("UniHorn" .. i, Vector3.new(hs[1], hs[1], hs[2]), (i % 2 == 1) and WHITE or UNI.glow, Enum.Material.Neon, model)
+		seg.Transparency = 1
+		seg.CastShadow = false
+		attach(seg, head, hornBase * CFrame.new(0, 0, -hs[3]))
+		table.insert(horn, seg)
+	end
+
+	local pad = newPart("Saddle", Vector3.new(1.7, 0.22, 3.5), SADDLE, Enum.Material.Fabric, model)
+	attach(pad, body, CFrame.new(0, 1.4, 0.35))
+	for _, side in ipairs({ -1, 1 }) do
+		local trim = newPart("SaddleTrim", Vector3.new(0.1, 0.3, 3.6), GOLD, Enum.Material.Metal, model)
+		attach(trim, body, CFrame.new(side * 0.83, 1.33, 0.35))
+	end
+	local pommel = newPart("Pommel", Vector3.new(0.5, 0.55, 0.45), SADDLE, Enum.Material.Fabric, model)
+	attach(pommel, body, CFrame.new(0, 1.7, -1.4))
+	local cantle = newPart("Cantle", Vector3.new(1.6, 0.65, 0.3), SADDLE, Enum.Material.Fabric, model)
+	attach(cantle, body, CFrame.new(0, 1.7, 2.1))
+
+	local breast = newPart("Breastplate", Vector3.new(1.5, 1.5, 0.25), GOLD, Enum.Material.Metal, model)
+	attach(breast, body, CFrame.new(0, 0.2, -3.9) * CFrame.Angles(math.rad(-6), 0, 0))
+	local gem = newPart("Gem", Vector3.new(0.4, 0.4, 0.15), WHITE, Enum.Material.Neon, model)
+	gem.CastShadow = false
+	attach(gem, body, CFrame.new(0, 0.25, -4.05) * CFrame.Angles(0, 0, math.rad(45)))
+	for _, side in ipairs({ -1, 1 }) do
+		local guard = newPart("FlankGuard", Vector3.new(0.12, 1.5, 2.4), GOLD, Enum.Material.Metal, model)
+		attach(guard, body, CFrame.new(side * 0.93, 0.1, 2.9))
+	end
+	local chanfron = newPart("Chanfron", Vector3.new(0.34, 0.08, 1.0), GOLD, Enum.Material.Metal, model)
+	attach(chanfron, head, CFrame.new(0, 0.33, -0.3))
+
+	local legDefs = {
+		{ x = -0.55, z = -2.6, front = true, off = 0, walk = math.pi / 2, w = 0.65 },
+		{ x = 0.55, z = -2.6, front = true, off = math.pi, walk = 3 * math.pi / 2, w = 0.65 },
+		{ x = -0.55, z = 3.0, front = false, off = math.pi, walk = 0, w = 0.8 },
+		{ x = 0.55, z = 3.0, front = false, off = 0, walk = math.pi, w = 0.8 },
+	}
+	local legs = {}
+	for i, d in ipairs(legDefs) do
+		local upper = newPart("Upper" .. i, Vector3.new(d.w, 1.7, d.w), BROWN, nil, model)
+		local hipMotor = joint("Hip" .. i, body, upper, CFrame.new(d.x, -1.2, d.z), CFrame.new(0, 0.85, 0))
+		local lower = newPart("Lower" .. i, Vector3.new(0.42, 1.7, 0.42), BLACK, nil, model)
+		local kneeMotor = joint("Knee" .. i, upper, lower, CFrame.new(0, -0.85, 0), CFrame.new(0, 0.85, 0))
+		local kneeCap = newPart("KneeCap" .. i, Vector3.new(0.52, 0.35, 0.52), BLACK, nil, model)
+		attach(kneeCap, lower, CFrame.new(0, 0.8, 0))
+		local fetlock = newPart("Fetlock" .. i, Vector3.new(0.5, 0.35, 0.5), BLACK, nil, model)
+		attach(fetlock, lower, CFrame.new(0, -0.7, 0))
+		local hoof = newPart("Hoof" .. i, Vector3.new(0.6, 0.3, 0.7), Color3.fromRGB(20, 18, 18), Enum.Material.Slate, model)
+		attach(hoof, lower, CFrame.new(0, -0.9, -0.05))
+		legs[i] = {
+			hip = hipMotor,
+			knee = kneeMotor,
+			hipC0 = hipMotor.C0,
+			kneeC0 = kneeMotor.C0,
+			front = d.front,
+			off = d.off,
+			walkOff = d.walk,
+		}
+	end
+
+	local wingParts = {}
+	local wings = {}
+	local featherLens = { 3.2, 4.2, 4.8, 4.4, 3.4, 2.4 }
+	for _, side in ipairs({ -1, 1 }) do
+		local root = newPart("WingRoot", Vector3.new(0.4, 0.4, 0.4), GOLD, nil, model)
+		root.Transparency = 1
+		local motor = joint("Wing", body, root, CFrame.new(side * 0.85, 1.3, -1.2), CFrame.new())
+		for i, len in ipairs(featherLens) do
+			local f = newPart("Feather", Vector3.new(1, 0.12, len), PEARL:Lerp(CYAN, (i - 1) / 5), Enum.Material.Neon, model)
+			f.Transparency = 1
+			f.CastShadow = false
+			attach(f, root, CFrame.new(side * (0.55 + (i - 1) * 1.0), 0, len / 2 - 0.3))
+			table.insert(wingParts, f)
+		end
+		local edge = newPart("WingEdge", Vector3.new(6.2, 0.2, 0.35), GOLD, Enum.Material.Neon, model)
+		edge.Transparency = 1
+		edge.CastShadow = false
+		attach(edge, root, CFrame.new(side * 3.0, 0.05, -0.3))
+		table.insert(wingParts, edge)
+		table.insert(wings, { motor = motor, c0 = motor.C0, side = side })
+	end
+
+	local tail = {}
+	local prev = body
+	local lastSeg
+	for i = 1, 6 do
+		local w = math.max(0.28, 0.72 - i * 0.09)
+		local seg = newPart("Tail" .. i, Vector3.new(w, w, 1.8), (i == 6) and EMBER or BLACK, (i == 6) and Enum.Material.Neon or Enum.Material.Fabric, model)
+		local c0 = (i == 1) and CFrame.new(0, 0.9, 4.1) or CFrame.new(0, 0, 0.9)
+		local m = joint("Tail" .. i, prev, seg, c0, CFrame.new(0, 0, -0.9))
+		tail[i] = { motor = m, c0 = m.C0 }
+		prev = seg
+		lastSeg = seg
+	end
+
+	local att = Instance.new("Attachment")
+	att.Position = Vector3.new(0, 0, 0.9) * S
+	att.Parent = lastSeg
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Color = ColorSequence.new(GOLD, WHITE)
+	emitter.LightEmission = 1
+	emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.7 * S), NumberSequenceKeypoint.new(1, 0) })
+	emitter.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) })
+	emitter.Lifetime = NumberRange.new(0.6, 1.2)
+	emitter.Speed = NumberRange.new(1, 4)
+	emitter.SpreadAngle = Vector2.new(180, 180)
+	emitter.Rate = 0
+	emitter.Parent = att
+
+	local auraAtt = Instance.new("Attachment")
+	auraAtt.Position = Vector3.new(0, 1.5, 0) * S
+	auraAtt.Parent = body
+	local aura = Instance.new("ParticleEmitter")
+	aura.Color = ColorSequence.new(EMBER, GOLD)
+	aura.LightEmission = 1
+	aura.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25 * S), NumberSequenceKeypoint.new(1, 0) })
+	aura.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 1) })
+	aura.Lifetime = NumberRange.new(1, 2)
+	aura.Speed = NumberRange.new(2, 5)
+	aura.EmissionDirection = Enum.NormalId.Top
+	aura.SpreadAngle = Vector2.new(60, 60)
+	aura.Rate = 8
+	aura.Parent = auraAtt
+
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 230, 180)
+	light.Range = 12 * S
+	light.Brightness = 0.6
+	light.Parent = body
+
+	local seat1 = newPart("DriverSeat", Vector3.new(1.6, 0.4, 1.2), SADDLE, nil, model)
+	seat1.Transparency = 1
+	attach(seat1, body, CFrame.new(0, 1.45, -0.3))
+
+	local seat2 = newPart("PassengerSeat", Vector3.new(1.6, 0.4, 1.2), SADDLE, nil, model)
+	seat2.Transparency = 1
+	attach(seat2, body, CFrame.new(0, 1.45, 0.75))
+
+	local prompt1 = addPrompt(seat1, "Ride (Driver)", Enum.KeyCode.E, Vector2.new(0, 0), "driver")
+	local prompt2 = addPrompt(seat2, "Ride (Passenger)", Enum.KeyCode.R, Vector2.new(0, -80), "passenger")
+
+	local bGui = Instance.new("BillboardGui")
+	bGui.Size = UDim2.fromOffset(190, 28)
+	bGui.StudsOffset = Vector3.new(0, 4.8 * S, 0)
+	bGui.MaxDistance = 80
+	bGui.Adornee = body
+	bGui.Parent = body
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Text = owner.DisplayName .. "'s Horse"
+	label.Font = Enum.Font.GothamBold
+	label.TextScaled = true
+	label.TextColor3 = GOLD
+	label.TextStrokeTransparency = 0.4
+	label.Parent = bGui
+
+	local function round(p, kind)
+		local m = Instance.new("SpecialMesh")
+		m.MeshType = kind or Enum.MeshType.Sphere
+		m.Parent = p
+	end
+	local BODYSET = { Body = true, Chest = true, Rump = true, Withers = true, Shoulder = true, Haunch = true, Neck = true, Neck2 = true, Head = true, Cheek = true, Ear = true }
+	local ROUNDSET = { Belly = true, Muzzle = true, Jaw = true, Forelock = true, Feather = true, WingEdge = true }
+	local paint = { Body = {}, Legs = {}, Mane = {}, Belly = {} }
+	for _, p in ipairs(model:GetChildren()) do
+		if p:IsA("BasePart") then
+			local n = p.Name
+			if BODYSET[n] or ROUNDSET[n] or n:match("^Fetlock") or n:match("^KneeCap") or n:match("^Mane") or n:match("^Tail") or n:match("^UniHorn") then
+				round(p)
+			elseif n:match("^Upper") or n:match("^Lower") then
+				round(p, Enum.MeshType.Cylinder)
+			end
+			if n == "Belly" then
+				table.insert(paint.Belly, p)
+			elseif BODYSET[n] or n:match("^Upper") then
+				table.insert(paint.Body, p)
+			elseif n:match("^Lower") or n:match("^KneeCap") or n:match("^Fetlock") then
+				table.insert(paint.Legs, p)
+			elseif (n:match("^Mane") or n:match("^Tail") or n == "Forelock") and p.Material ~= Enum.Material.Neon then
+				table.insert(paint.Mane, p)
+			end
+		end
+	end
+
+	local style = {}
+	local function addStyle(p, uniColor)
+		table.insert(style, { part = p, orig = p.Color, uni = uniColor })
+	end
+	local featherIdx = 0
+	for _, p in ipairs(model:GetChildren()) do
+		if p:IsA("BasePart") then
+			local n = p.Name
+			if n == "Breastplate" or n == "FlankGuard" or n == "Chanfron" or n == "SaddleTrim" then
+				addStyle(p, Color3.fromRGB(232, 160, 175))
+			elseif n:match("^Hoof") then
+				addStyle(p, Color3.fromRGB(255, 235, 242))
+			elseif n == "Saddle" then
+				addStyle(p, Color3.fromRGB(255, 105, 170))
+			elseif n == "Pommel" or n == "Cantle" then
+				addStyle(p, Color3.fromRGB(255, 240, 246))
+			elseif n == "Eye" or n == "Gem" then
+				addStyle(p, UNI.glow)
+			elseif n == "Muzzle" or n == "Jaw" then
+				addStyle(p, Color3.fromRGB(255, 150, 185))
+			elseif n == "Nostril" then
+				addStyle(p, Color3.fromRGB(200, 100, 140))
+			elseif n == "Feather" then
+				featherIdx += 1
+				addStyle(p, (featherIdx % 2 == 0) and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(255, 190, 220))
+			elseif n == "WingEdge" then
+				addStyle(p, Color3.fromRGB(255, 180, 210))
+			elseif (n:match("^Mane") or n:match("^Tail")) and p.Material == Enum.Material.Neon then
+				addStyle(p, UNI.glow)
+			end
+		end
+	end
+
+	return {
+		style = style, horn = horn, label = label, paint = paint, model = model,
+		body = body, seat1 = seat1, seat2 = seat2, prompt1 = prompt1, prompt2 = prompt2,
+		neck = { motor = neckMotor, c0 = neckMotor.C0 }, legs = legs, wings = wings,
+		wingParts = wingParts, tail = tail, mane = manes, aura = aura, emitter = emitter, light = light,
+		pos = Vector3.zero, yaw = 0, speed = 0, alt = 0, altGoal = CONFIG.FlyHeight, groundY = 0,
+		groundTarget = 0, vy = 0, pitch = 0, bank = 0, phase = 0, wingPhase = 0, time = 0,
+		flyBlend = 0, gait = 0, lastWingTr = 1, vertInput = 0,
+	}
+end
+
+local function applyColors(h, colors)
+	local bc = PALETTE[colors.Body] or PALETTE[1]
+	local lc = PALETTE[colors.Legs] or PALETTE[5]
+	local mc = PALETTE[colors.Mane] or PALETTE[5]
+	for _, p in ipairs(h.paint.Body) do p.Color = bc end
+	for _, p in ipairs(h.paint.Belly) do p.Color = bc:Lerp(Color3.new(1, 1, 1), 0.18) end
+	for _, p in ipairs(h.paint.Legs) do p.Color = lc end
+	for _, p in ipairs(h.paint.Mane) do p.Color = mc end
+end
+
+local function applyStyle(h)
+	local uni = state.unicorn
+	if uni then
+		for _, p in ipairs(h.paint.Body) do p.Color = UNI.body end
+		for _, p in ipairs(h.paint.Belly) do p.Color = UNI.belly end
+		for _, p in ipairs(h.paint.Legs) do p.Color = UNI.legs end
+		for i, p in ipairs(h.paint.Mane) do p.Color = UNI.mane[(i % #UNI.mane) + 1] end
+	else
+		applyColors(h, state.colors)
+	end
+	for _, e in ipairs(h.style) do
+		e.part.Color = uni and e.uni or e.orig
+	end
+	for _, p in ipairs(h.horn) do
+		p.Transparency = uni and 0 or 1
+	end
+	h.emitter.Color = uni and ColorSequence.new(UNI.glow, WHITE) or ColorSequence.new(GOLD, WHITE)
+	h.aura.Color = uni and ColorSequence.new(UNI.glow, WHITE) or ColorSequence.new(EMBER, GOLD)
+	h.light.Color = uni and Color3.fromRGB(255, 190, 225) or Color3.fromRGB(255, 230, 180)
+	h.label.TextColor3 = uni and UNI.glow or GOLD
+end
+
+local function spawnHorse()
+	if state.horse then
+		return
+	end
+	local char = player.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	if not hrp then
+		return
+	end
+
+	local look = flat(hrp.CFrame.LookVector)
+	local pos = hrp.Position - look * CONFIG.FollowDistance + hrp.CFrame.RightVector * CONFIG.FollowSide
+	local h = buildHorse(player)
+	applyStyle(h)
+	h.yaw = math.atan2(-look.X, -look.Z)
+	refreshFilter()
+	local result = Workspace:Raycast(pos + Vector3.new(0, 10, 0), Vector3.new(0, -300, 0), rayParams)
+	local gy = result and result.Position.Y or (hrp.Position.Y - 3)
+	h.groundY = gy
+	h.groundTarget = gy
+	h.pos = Vector3.new(pos.X, gy + CONFIG.StandHeight, pos.Z)
+	h.model:PivotTo(CFrame.new(h.pos) * CFrame.Angles(0, h.yaw, 0))
+	h.model.Parent = horseFolder
+	state.horse = h
+end
+
+local function despawnHorse()
+	dismountHorse()
+	if state.horse then
+		state.horse.model:Destroy()
+		state.horse = nil
+	end
+end
+
+------------------------------------------------------------------
+-- 🏇 وضعية الجلوس على الحصان (R15)
+------------------------------------------------------------------
+local POSE_JOINTS = {
+	Waist = true, Neck = true,
+	RightHip = true, LeftHip = true, RightKnee = true, LeftKnee = true,
+	RightShoulder = true, LeftShoulder = true, RightElbow = true, LeftElbow = true,
+}
+local posed = {}
+
+local function buildPose(role)
+	local driver = role == "driver"
+	local d = {}
+	d.Waist = CFrame.Angles(driver and -0.1 or -0.16, 0, 0)
+	d.Neck = CFrame.Angles(driver and 0.1 or 0.16, 0, 0)
+	for _, side in ipairs({ 1, -1 }) do
+		local n = (side == 1) and "Right" or "Left"
+		d[n .. "Hip"] = CFrame.Angles(0, -side * 0.75, 0)
+		if driver then
+			d[n .. "Shoulder"] = CFrame.Angles(0, side * 0.1, 0) * CFrame.Angles(0.55, 0, 0)
+			d[n .. "Elbow"] = CFrame.Angles(0.35, 0, 0)
+		else
+			d[n .. "Shoulder"] = CFrame.Angles(0, side * 0.55, 0) * CFrame.Angles(1.1, 0, 0)
+			d[n .. "Elbow"] = CFrame.Angles(0.3, 0, 0)
+		end
+	end
+	return d
+end
+
+local POSES = { driver = buildPose("driver"), passenger = buildPose("passenger") }
+
+local function applyPose(char, role)
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	if not hum or hum.RigType ~= Enum.HumanoidRigType.R15 then
+		return
+	end
+	local rec = posed[char]
+	if not rec then
+		rec = { joints = {}, start = os.clock() }
+		for _, m in ipairs(char:GetDescendants()) do
+			if m:IsA("Motor6D") and POSE_JOINTS[m.Name] then
+				rec.joints[m.Name] = { motor = m, c0 = m.C0 }
+			end
+		end
+		posed[char] = rec
+	end
+	rec.alive = true
+	local f = math.clamp((os.clock() - rec.start) / 0.35, 0, 1)
+	local pose = POSES[role]
+	for name, j in pairs(rec.joints) do
+		local delta = pose[name]
+		if delta and j.motor.Parent then
+			j.motor.C0 = j.c0 * CFrame.new():Lerp(delta, f)
+		end
+	end
+end
+
+local function clearPoses()
+	for char, rec in pairs(posed) do
+		if not rec.alive then
+			for _, j in pairs(rec.joints) do
+				if j.motor.Parent then
+					j.motor.C0 = j.c0
+				end
+			end
+			posed[char] = nil
+		end
+	end
+end
+
+------------------------------------------------------------------
+-- 🔁 حركة الحصان كل فريم
+------------------------------------------------------------------
+local function stepHorse(dt)
+	local h = state.horse
+	if not h or not h.model.Parent then
+		return
+	end
+	h.time += dt
+
+	local isDriver = state.mounted and state.seatRole == "driver"
+	local hasRider = state.mounted
+	local flying = state.flying
+	local maxSpeed = (flying and CONFIG.FlySpeed or CONFIG.GroundSpeed) * (state.speedScale or 1)
+
+	if not isDriver then
+		h.vertInput = 0
+		state.moveDir = Vector3.zero
+	elseif os.clock() - state.moveStamp > 0.6 then
+		state.moveDir = Vector3.zero
+	end
+
+	if isDriver then
+		h.altGoal = math.clamp(h.altGoal + h.vertInput * CONFIG.ClimbSpeed * dt, CONFIG.MinFlyHeight, CONFIG.MaxFlyHeight)
+	elseif not hasRider then
+		h.altGoal = CONFIG.FlyHeight
+	end
+
+	local targetSpeed = 0
+	local prevYaw = h.yaw
+
+	if isDriver then
+		local m = state.moveDir
+		local mag = math.min(m.Magnitude, 1)
+		if mag > 0.1 then
+			local want = math.atan2(-m.X, -m.Z)
+			local diff = angleDiff(want, h.yaw)
+			local maxTurn = CONFIG.TurnSpeed * dt
+			h.yaw += math.clamp(diff, -maxTurn, maxTurn)
+			targetSpeed = maxSpeed * mag * math.clamp((math.cos(diff) + 0.3) / 1.3, 0.15, 1)
+		end
+	elseif not hasRider then
+		local char = player.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		if hrp then
+			local look = flat(hrp.CFrame.LookVector)
+			local target = hrp.Position - look * CONFIG.FollowDistance + hrp.CFrame.RightVector * CONFIG.FollowSide
+			local to = Vector3.new(target.X - h.pos.X, 0, target.Z - h.pos.Z)
+			local dist = to.Magnitude
+			if dist > CONFIG.TeleportDistance then
+				h.pos = Vector3.new(target.X, h.pos.Y, target.Z)
+				h.speed = 0
+			elseif dist > CONFIG.StopDistance then
+				targetSpeed = math.clamp(dist * 3.5, 8, maxSpeed)
+				local dir = to.Unit
+				local want = math.atan2(-dir.X, -dir.Z)
+				h.yaw += angleDiff(want, h.yaw) * math.min(1, dt * 6)
+			else
+				local want = math.atan2(-look.X, -look.Z)
+				h.yaw += angleDiff(want, h.yaw) * math.min(1, dt * 1.5)
+			end
+		end
+	end
+
+	local accel = (math.abs(targetSpeed) > math.abs(h.speed)) and CONFIG.Acceleration or CONFIG.Braking
+	h.speed += math.clamp(targetSpeed - h.speed, -accel * dt, accel * dt)
+	local forward = CFrame.Angles(0, h.yaw, 0).LookVector
+
+	if math.abs(h.speed) > 1 and h.alt < 3 then
+		local hit = Workspace:Raycast(h.pos + Vector3.new(0, -1, 0), forward * (4 + math.abs(h.speed) * dt), rayParams)
+		if hit and hit.Normal.Y < 0.5 then
+			h.speed = 0
+		end
+	end
+
+	h.pos += forward * h.speed * dt
+	local result = Workspace:Raycast(h.pos + Vector3.new(0, 6, 0), Vector3.new(0, -800, 0), rayParams)
+	if result then
+		h.groundTarget = result.Position.Y
+	end
+	h.groundY += (h.groundTarget - h.groundY) * math.min(1, dt * 10)
+
+	local goal = flying and h.altGoal or 0
+	local altDiff = goal - h.alt
+	local altStep = math.clamp(altDiff * math.min(1, dt * 2.5), -30 * dt, CONFIG.ClimbSpeed * dt)
+	if math.abs(altDiff) < 0.05 then
+		h.alt = goal
+	else
+		h.alt += altStep
+	end
+
+	local prevY = h.pos.Y
+	local targetY = h.groundY + CONFIG.StandHeight + h.alt
+	local newY = prevY + (targetY - prevY) * math.min(1, dt * 8)
+	h.pos = Vector3.new(h.pos.X, newY, h.pos.Z)
+	local vyInst = (newY - prevY) / math.max(dt, 1e-3)
+	h.vy += (vyInst - h.vy) * math.min(1, dt * 8)
+
+	local yawRate = angleDiff(h.yaw, prevYaw) / math.max(dt, 1e-3)
+	local fbTarget = (h.alt > 1.5) and 1 or 0
+	h.flyBlend += (fbTarget - h.flyBlend) * math.min(1, dt * 5)
+	local fb = h.flyBlend
+
+	local pitchTarget = math.clamp(h.vy * 0.012, -0.5, 0.5)
+	h.pitch += (pitchTarget - h.pitch) * math.min(1, dt * 6)
+	local bankTarget = math.clamp(yawRate * 0.18, -0.55, 0.55) * fb
+	h.bank += (bankTarget - h.bank) * math.min(1, dt * 5)
+
+	local ratio = math.clamp(math.abs(h.speed) / CONFIG.GroundSpeed, 0, 1)
+	h.phase += dt * (4.5 + ratio * 7)
+	h.wingPhase += dt * (5 + 5 * math.clamp(math.abs(h.speed) / CONFIG.FlySpeed, 0, 1))
+
+	local moving = math.clamp(math.abs(h.speed) / 4, 0, 1)
+	h.gait += ((ratio > 0.5 and 1 or 0) - h.gait) * math.min(1, dt * 3)
+	local hipAmp = moving * (0.3 + 0.5 * ratio)
+	local kneeAmp = moving * (0.6 + 0.6 * ratio)
+
+	for _, leg in ipairs(h.legs) do
+		local ph = h.phase + leg.walkOff + (leg.off - leg.walkOff) * h.gait
+		local hipG = math.sin(ph) * hipAmp
+		local kneeG = -math.max(0, math.cos(ph)) * kneeAmp
+		local hipF = (leg.front and 0.7 or -0.45) + math.sin(h.time * 3 + leg.off) * 0.05
+		local kneeF = leg.front and -1.4 or -1.1
+		leg.hip.C0 = leg.hipC0 * CFrame.Angles(hipG * (1 - fb) + hipF * fb, 0, 0)
+		leg.knee.C0 = leg.kneeC0 * CFrame.Angles(kneeG * (1 - fb) + kneeF * fb, 0, 0)
+	end
+
+	h.neck.motor.C0 = h.neck.c0 * CFrame.Angles(math.sin(h.phase) * 0.07 * moving * (1 - h.gait) + math.sin(h.phase * 2) * 0.05 * ratio * h.gait + math.sin(h.time * 1.5) * 0.02 - 0.25 * fb, 0, 0)
+
+	for i, t in ipairs(h.tail) do
+		local ax = ((i == 1) and 0.6 or 0.3) * (1 - ratio * 0.8) * (1 - fb * 0.7)
+		local sway = math.sin(h.time * 3 - i * 0.9) * 0.3 * (0.3 + ratio)
+		t.motor.C0 = t.c0 * CFrame.Angles(ax, sway, 0)
+	end
+
+	for _, ml in ipairs(h.mane) do
+		local sway = math.sin(h.time * 4 - ml.idx * 0.7) * 0.2 * (0.4 + ratio)
+		local lift = math.sin(h.time * 3 + ml.idx) * 0.08 - ratio * 0.25 - fb * 0.25
+		ml.motor.C0 = ml.c0 * CFrame.Angles(lift, sway, 0)
+	end
+
+	for _, w in ipairs(h.wings) do
+		local flap = math.sin(h.wingPhase) * 0.6 + 0.25
+		local ang = -1.0 * (1 - fb) + flap * fb
+		w.motor.C0 = w.c0 * CFrame.Angles(0, 0, w.side * ang)
+	end
+
+	local wingTr = 1 - fb * 0.9
+	if math.abs(wingTr - h.lastWingTr) > 0.02 or (fb < 0.01 and h.lastWingTr ~= 1) then
+		if fb < 0.01 then
+			wingTr = 1
+		end
+		h.lastWingTr = wingTr
+		for _, p in ipairs(h.wingParts) do
+			p.Transparency = wingTr
+		end
+	end
+
+	h.emitter.Rate = ratio * 40 + fb * 60
+	h.aura.Rate = 8 + ratio * 30 + fb * 30
+
+	local bob = math.sin(h.phase * 2) * 0.12 * ratio * (1 - fb) + math.sin(h.time * 2) * 0.3 * fb
+	local rock = math.sin(h.phase) * 0.04 * ratio * (1 - fb)
+	local cf = CFrame.new(h.pos.X, h.pos.Y + bob, h.pos.Z)
+		* CFrame.Angles(0, h.yaw, 0)
+		* CFrame.Angles(h.pitch + rock, 0, h.bank + math.sin(h.phase) * 0.025 * moving * (1 - fb))
+	h.model:PivotTo(cf)
+
+	h.prompt1.Enabled = not state.mounted
+	h.prompt2.Enabled = not state.mounted
+
+	for _, rec in pairs(posed) do
+		rec.alive = false
+	end
+	if state.mounted then
+		local char = player.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		local targetSeat = (state.seatRole == "passenger") and h.seat2 or h.seat1
+		if hrp and targetSeat then
+			hrp.CFrame = targetSeat.CFrame * CFrame.new(0, 1.5, 0)
+			hrp.AssemblyLinearVelocity = Vector3.zero
+		end
+		if char then
+			applyPose(char, state.seatRole)
+		end
+	end
+	clearPoses()
+end
+
+------------------------------------------------------------------
+-- 🎛️ الواجهة
+------------------------------------------------------------------
+local ON_COLOR = Color3.fromRGB(52, 170, 150)
+local OFF_COLOR = Color3.fromRGB(70, 66, 94)
+
+local function corner(inst, r)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, r)
+	c.Parent = inst
+end
+
+local function newLabel(parent, text, size, font, color)
+	local l = Instance.new("TextLabel")
+	l.BackgroundTransparency = 1
+	l.Text = text
+	l.TextSize = size
+	l.Font = font or Enum.Font.GothamBold
+	l.TextColor3 = color or WHITE
+	l.Parent = parent
+	return l
+end
+
+local function newButton(parent, text, size, bg)
+	local b = Instance.new("TextButton")
+	b.Text = text
+	b.TextSize = size
+	b.Font = Enum.Font.GothamBold
+	b.TextColor3 = WHITE
+	b.BackgroundColor3 = bg
+	b.AutoButtonColor = true
+	b.Parent = parent
+	corner(b, 12)
+	return b
+end
+
+local function makeDraggable(handle, target, onTap)
+	local dragStart, startPos, moved
+	handle.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragStart = input.Position
+			startPos = target.Position
+			moved = false
+			local conn
+			conn = input.Changed:Connect(function()
+				if input.UserInputState == Enum.UserInputState.End then
+					conn:Disconnect()
+					dragStart = nil
+					if not moved and onTap then
+						onTap()
+					end
+				end
+			end)
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		if dragStart and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+			local delta = input.Position - dragStart
+			if delta.Magnitude > 6 then
+				moved = true
+			end
+			if moved then
+				target.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+			end
+		end
+	end)
+end
+
+local uiParent = getUiParent()
+local oldGui = uiParent:FindFirstChild("LegendaryHorseUI")
+if oldGui then
+	oldGui:Destroy()
+end
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "LegendaryHorseUI"
+gui.ResetOnSpawn = false
+gui.Parent = uiParent
+
+local panel = Instance.new("Frame")
+panel.AnchorPoint = Vector2.new(1, 0.5)
+panel.Position = UDim2.new(1, -12, 0.5, 0)
+panel.Size = UDim2.fromOffset(230, 0)
+panel.AutomaticSize = Enum.AutomaticSize.Y
+panel.BackgroundColor3 = WHITE
+panel.BackgroundTransparency = 0.06
+panel.Parent = gui
+corner(panel, 18)
+
+local grad = Instance.new("UIGradient")
+grad.Color = ColorSequence.new(Color3.fromRGB(44, 36, 70), Color3.fromRGB(18, 16, 30))
+grad.Rotation = 90
+grad.Parent = panel
+
+local stroke = Instance.new("UIStroke")
+stroke.Color = GOLD
+stroke.Thickness = 2
+stroke.Parent = panel
+
+local pad = Instance.new("UIPadding")
+pad.PaddingTop = UDim.new(0, 10)
+pad.PaddingBottom = UDim.new(0, 12)
+pad.PaddingLeft = UDim.new(0, 12)
+pad.PaddingRight = UDim.new(0, 12)
+pad.Parent = panel
+
+if UserInputService.TouchEnabled then
+	local ui = Instance.new("UIScale")
+	ui.Scale = 0.85
+	ui.Parent = panel
+end
+
+local panelList = Instance.new("UIListLayout")
+panelList.Padding = UDim.new(0, 8)
+panelList.SortOrder = Enum.SortOrder.LayoutOrder
+panelList.Parent = panel
+
+local header = Instance.new("Frame")
+header.LayoutOrder = 1
+header.Size = UDim2.new(1, 0, 0, 28)
+header.BackgroundTransparency = 1
+header.Parent = panel
+
+local title = newLabel(header, "⠿ 🐴 LEGENDARY HORSE", 14, Enum.Font.GothamBlack, GOLD)
+title.Size = UDim2.new(1, -34, 1, 0)
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Active = true
+
+local collapse = newButton(header, "▾", 16, Color3.fromRGB(64, 60, 90))
+collapse.AnchorPoint = Vector2.new(1, 0.5)
+collapse.Position = UDim2.new(1, 0, 0.5, 0)
+collapse.Size = UDim2.fromOffset(28, 26)
+makeDraggable(title, panel)
+
+local content = Instance.new("Frame")
+content.LayoutOrder = 2
+content.Size = UDim2.new(1, 0, 0, 0)
+content.AutomaticSize = Enum.AutomaticSize.Y
+content.BackgroundTransparency = 1
+content.Parent = panel
+
+local contentList = Instance.new("UIListLayout")
+contentList.Padding = UDim.new(0, 8)
+contentList.SortOrder = Enum.SortOrder.LayoutOrder
+contentList.Parent = content
+
+collapse.Activated:Connect(function()
+	content.Visible = not content.Visible
+	collapse.Text = content.Visible and "▾" or "▸"
+end)
+
+local function makeToggle(order, text, keyHint)
+	local b = Instance.new("TextButton")
+	b.LayoutOrder = order
+	b.Size = UDim2.new(1, 0, 0, 40)
+	b.AutoButtonColor = false
+	b.Text = ""
+	b.BackgroundColor3 = OFF_COLOR
+	b.Parent = content
+	corner(b, 12)
+
+	local lbl = newLabel(b, keyHint and (text .. "  [" .. keyHint .. "]") or text, 15)
+	lbl.Position = UDim2.fromOffset(12, 0)
+	lbl.Size = UDim2.new(1, -70, 1, 0)
+	lbl.TextXAlignment = Enum.TextXAlignment.Left
+
+	local track = Instance.new("Frame")
+	track.AnchorPoint = Vector2.new(1, 0.5)
+	track.Position = UDim2.new(1, -10, 0.5, 0)
+	track.Size = UDim2.fromOffset(44, 22)
+	track.BackgroundColor3 = Color3.fromRGB(34, 32, 50)
+	track.Parent = b
+	corner(track, 11)
+
+	local knob = Instance.new("Frame")
+	knob.Size = UDim2.fromOffset(18, 18)
+	knob.Position = UDim2.new(0, 2, 0.5, -9)
+	knob.BackgroundColor3 = WHITE
+	knob.Parent = track
+	corner(knob, 9)
+
+	local function set(on)
+		TweenService:Create(b, TweenInfo.new(0.18), { BackgroundColor3 = on and ON_COLOR or OFF_COLOR }):Play()
+		TweenService:Create(knob, TweenInfo.new(0.18), { Position = on and UDim2.new(1, -20, 0.5, -9) or UDim2.new(0, 2, 0.5, -9) }):Play()
+	end
+	return b, set
+end
+
+local horseBtn, setHorseVisual = makeToggle(1, "🐴 Horse", "H")
+local flyBtn, setFlyVisual = makeToggle(2, "🪽 Fly", "F")
+local uniBtn, setUniVisual = makeToggle(3, "🦄 Unicorn Mode", nil)
+
+local speedBox = Instance.new("Frame")
+speedBox.LayoutOrder = 4
+speedBox.Size = UDim2.new(1, 0, 0, 68)
+speedBox.BackgroundColor3 = Color3.fromRGB(30, 28, 48)
+speedBox.Parent = content
+corner(speedBox, 12)
+
+local speedLabel = newLabel(speedBox, "⚡ Speed: 100%", 14)
+speedLabel.Position = UDim2.fromOffset(12, 6)
+speedLabel.Size = UDim2.new(1, -24, 0, 20)
+speedLabel.TextXAlignment = Enum.TextXAlignment.Left
+
+local minus = newButton(speedBox, "−", 20, Color3.fromRGB(64, 60, 90))
+minus.Size = UDim2.fromOffset(30, 30)
+minus.Position = UDim2.fromOffset(10, 30)
+local plus = newButton(speedBox, "+", 20, Color3.fromRGB(64, 60, 90))
+plus.Size = UDim2.fromOffset(30, 30)
+plus.Position = UDim2.new(1, -40, 0, 30)
+
+local bar = Instance.new("Frame")
+bar.Position = UDim2.new(0, 52, 0, 41)
+bar.Size = UDim2.new(1, -104, 0, 8)
+bar.BackgroundColor3 = Color3.fromRGB(64, 60, 90)
+bar.Parent = speedBox
+corner(bar, 4)
+
+local fill = Instance.new("Frame")
+fill.Size = UDim2.new(1, 0, 1, 0)
+fill.BackgroundColor3 = GOLD
+fill.Parent = bar
+corner(fill, 4)
+
+local knob = Instance.new("Frame")
+knob.Size = UDim2.fromOffset(22, 22)
+knob.Position = UDim2.new(1, -11, 0.5, -11)
+knob.BackgroundColor3 = WHITE
+knob.ZIndex = 3
+knob.Parent = bar
+corner(knob, 11)
+local knobStroke = Instance.new("UIStroke")
+knobStroke.Color = GOLD
+knobStroke.Thickness = 2
+knobStroke.Parent = knob
+
+local hit = Instance.new("TextButton")
+hit.BackgroundTransparency = 1
+hit.Text = ""
+hit.Position = UDim2.new(0, 46, 0, 26)
+hit.Size = UDim2.new(1, -92, 0, 38)
+hit.ZIndex = 4
+hit.Parent = speedBox
+
+local function setSpeedPct(pct)
+	pct = math.clamp(math.floor(pct / 5 + 0.5) * 5, 10, 100)
+	state.speedScale = pct / 100
+	local f = (pct - 10) / 90
+	speedLabel.Text = "⚡ Speed: " .. pct .. "%"
+	fill.Size = UDim2.new(f, 0, 1, 0)
+	knob.Position = UDim2.new(f, -11, 0.5, -11)
+end
+
+local dragging = false
+local function dragUpdate(input)
+	local x = (input.Position.X - bar.AbsolutePosition.X) / math.max(bar.AbsoluteSize.X, 1)
+	setSpeedPct(10 + math.clamp(x, 0, 1) * 90)
+end
+hit.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = true
+		dragUpdate(input)
+	end
+end)
+UserInputService.InputChanged:Connect(function(input)
+	if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+		dragUpdate(input)
+	end
+end)
+UserInputService.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = false
+	end
+end)
+minus.Activated:Connect(function()
+	setSpeedPct(state.speedScale * 100 - 10)
+end)
+plus.Activated:Connect(function()
+	setSpeedPct(state.speedScale * 100 + 10)
+end)
+
+local colorBox = Instance.new("Frame")
+colorBox.LayoutOrder = 5
+colorBox.Size = UDim2.new(1, 0, 0, 0)
+colorBox.AutomaticSize = Enum.AutomaticSize.Y
+colorBox.BackgroundColor3 = Color3.fromRGB(30, 28, 48)
+colorBox.Parent = content
+corner(colorBox, 12)
+local colorPad = Instance.new("UIPadding")
+colorPad.PaddingTop = UDim.new(0, 8)
+colorPad.PaddingBottom = UDim.new(0, 10)
+colorPad.PaddingLeft = UDim.new(0, 8)
+colorPad.PaddingRight = UDim.new(0, 8)
+colorPad.Parent = colorBox
+local colorList = Instance.new("UIListLayout")
+colorList.Padding = UDim.new(0, 6)
+colorList.SortOrder = Enum.SortOrder.LayoutOrder
+colorList.Parent = colorBox
+
+local colorTitle = newLabel(colorBox, "🎨 Horse Colors", 14)
+colorTitle.LayoutOrder = 1
+colorTitle.Size = UDim2.new(1, 0, 0, 18)
+colorTitle.TextXAlignment = Enum.TextXAlignment.Left
+
+local tabRow = Instance.new("Frame")
+tabRow.LayoutOrder = 2
+tabRow.Size = UDim2.new(1, 0, 0, 28)
+tabRow.BackgroundTransparency = 1
+tabRow.Parent = colorBox
+local tabLayout = Instance.new("UIListLayout")
+tabLayout.FillDirection = Enum.FillDirection.Horizontal
+tabLayout.Padding = UDim.new(0, 6)
+tabLayout.Parent = tabRow
+
+local selectedCat = "Body"
+local tabs = {}
+local swatches = {}
+
+local function refreshColors()
+	for cat, tb in pairs(tabs) do
+		tb.BackgroundColor3 = (cat == selectedCat) and Color3.fromRGB(190, 130, 40) or Color3.fromRGB(64, 60, 90)
+	end
+	for i, sw in ipairs(swatches) do
+		local st = sw:FindFirstChildOfClass("UIStroke")
+		local on = (state.colors[selectedCat] == i)
+		st.Color = on and GOLD or Color3.fromRGB(20, 18, 30)
+		st.Thickness = on and 3 or 1
+	end
+	if state.horse then
+		applyStyle(state.horse)
+	end
+end
+
+for _, cat in ipairs({ "Body", "Legs", "Mane" }) do
+	local tb = newButton(tabRow, cat, 13, Color3.fromRGB(64, 60, 90))
+	tb.Size = UDim2.new(1 / 3, -4, 1, 0)
+	tabs[cat] = tb
+	tb.Activated:Connect(function()
+		selectedCat = cat
+		refreshColors()
+	end)
+end
+
+local grid = Instance.new("Frame")
+grid.LayoutOrder = 3
+grid.Size = UDim2.new(1, 0, 0, 68)
+grid.BackgroundTransparency = 1
+grid.Parent = colorBox
+local gridLayout = Instance.new("UIGridLayout")
+gridLayout.CellSize = UDim2.fromOffset(32, 30)
+gridLayout.CellPadding = UDim2.fromOffset(7, 8)
+gridLayout.Parent = grid
+
+for i, col in ipairs(PALETTE) do
+	local sw = Instance.new("TextButton")
+	sw.Text = ""
+	sw.BackgroundColor3 = col
+	sw.AutoButtonColor = true
+	sw.LayoutOrder = i
+	sw.Parent = grid
+	corner(sw, 8)
+	local st = Instance.new("UIStroke")
+	st.Parent = sw
+	swatches[i] = sw
+	sw.Activated:Connect(function()
+		state.colors[selectedCat] = i
+		refreshColors()
+	end)
+end
+
+local climbRow = Instance.new("Frame")
+climbRow.LayoutOrder = 6
+climbRow.Size = UDim2.new(1, 0, 0, 38)
+climbRow.BackgroundTransparency = 1
+climbRow.Parent = content
+local climbLayout = Instance.new("UIListLayout")
+climbLayout.FillDirection = Enum.FillDirection.Horizontal
+climbLayout.Padding = UDim.new(0, 8)
+climbLayout.Parent = climbRow
+
+local upBtn = newButton(climbRow, "▲ Up (E)", 14, OFF_COLOR)
+upBtn.Size = UDim2.new(0.5, -4, 1, 0)
+local downBtn = newButton(climbRow, "▼ Down (Q)", 14, OFF_COLOR)
+downBtn.Size = UDim2.new(0.5, -4, 1, 0)
+
+local rideRow = Instance.new("Frame")
+rideRow.LayoutOrder = 7
+rideRow.Size = UDim2.new(1, 0, 0, 38)
+rideRow.BackgroundTransparency = 1
+rideRow.Parent = content
+local rideLayout = Instance.new("UIListLayout")
+rideLayout.FillDirection = Enum.FillDirection.Horizontal
+rideLayout.Padding = UDim.new(0, 8)
+rideLayout.Parent = rideRow
+
+local rideBtn = newButton(rideRow, "🏇 Ride", 14, Color3.fromRGB(190, 130, 40))
+rideBtn.Size = UDim2.new(0.5, -4, 1, 0)
+local dismountBtn = newButton(rideRow, "⬇ Dismount", 14, Color3.fromRGB(150, 60, 60))
+dismountBtn.Size = UDim2.new(0.5, -4, 1, 0)
+
+local hint = newLabel(content, "H horse • F fly • U hide UI • E/Q up/down", 11, Enum.Font.Gotham, Color3.fromRGB(170, 170, 195))
+hint.LayoutOrder = 8
+hint.Size = UDim2.new(1, 0, 0, 16)
+
+local function refreshUI()
+	setHorseVisual(state.enabled)
+	setFlyVisual(state.flying)
+	setUniVisual(state.unicorn)
+	climbRow.Visible = state.flying and state.enabled
+	colorBox.Visible = not state.unicorn
+	stroke.Color = state.unicorn and Color3.fromRGB(255, 150, 205) or GOLD
+	title.TextColor3 = state.unicorn and Color3.fromRGB(255, 150, 205) or GOLD
+	if state.horse then
+		applyStyle(state.horse)
+	end
+end
+
+local function toggleHorse()
+	if os.clock() - state.lastToggle < 0.4 then
+		return
+	end
+	state.lastToggle = os.clock()
+	state.enabled = not state.enabled
+	if state.enabled then
+		spawnHorse()
+	else
+		despawnHorse()
+	end
+	refreshUI()
+end
+
+local function toggleFly()
+	state.flying = not state.flying
+	if state.flying and state.horse then
+		state.horse.altGoal = CONFIG.FlyHeight
+	end
+	refreshUI()
+end
+
+horseBtn.Activated:Connect(toggleHorse)
+flyBtn.Activated:Connect(toggleFly)
+uniBtn.Activated:Connect(function()
+	state.unicorn = not state.unicorn
+	refreshUI()
+end)
+rideBtn.Activated:Connect(function()
+	if state.enabled and not state.horse then
+		spawnHorse()
+	end
+	mountHorse("driver")
+end)
+dismountBtn.Activated:Connect(dismountHorse)
+
+local fab = newButton(gui, "🐴", 22, Color3.fromRGB(44, 36, 70))
+fab.AutoButtonColor = false
+fab.AnchorPoint = Vector2.new(1, 0)
+fab.Position = UDim2.new(1, -12, 0, 64)
+fab.Size = UDim2.fromOffset(46, 46)
+local fabStroke = Instance.new("UIStroke")
+fabStroke.Color = GOLD
+fabStroke.Thickness = 2
+fabStroke.Parent = fab
+
+local function setUIVisible(v)
+	state.panelVisible = v
+	panel.Visible = v
+	fab.BackgroundTransparency = v and 0 or 0.45
+end
+makeDraggable(fab, fab, function()
+	setUIVisible(not state.panelVisible)
+end)
+
+local function bindHold(button, setter)
+	button.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			setter(true)
+		end
+	end)
+	button.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			setter(false)
+		end
+	end)
+end
+bindHold(upBtn, function(v) state.upHeld = v end)
+bindHold(downBtn, function(v) state.downHeld = v end)
+
+UserInputService.InputBegan:Connect(function(input, processed)
+	if processed then
+		return
+	end
+	if input.KeyCode == Enum.KeyCode.H then
+		toggleHorse()
+	elseif input.KeyCode == Enum.KeyCode.F then
+		toggleFly()
+	elseif input.KeyCode == Enum.KeyCode.U then
+		setUIVisible(not state.panelVisible)
+	elseif input.KeyCode == Enum.KeyCode.E and state.mounted and state.seatRole == "driver" then
+		state.upHeld = true
+	elseif input.KeyCode == Enum.KeyCode.Q and state.mounted and state.seatRole == "driver" then
+		state.downHeld = true
+	elseif input.KeyCode == Enum.KeyCode.Space and state.mounted then
+		dismountHorse()
+	end
+end)
+UserInputService.InputEnded:Connect(function(input)
+	if input.KeyCode == Enum.KeyCode.E then
+		state.upHeld = false
+	elseif input.KeyCode == Enum.KeyCode.Q then
+		state.downHeld = false
+	end
+end)
+
+------------------------------------------------------------------
+-- 🔁 التحديث والحركة
+------------------------------------------------------------------
+RunService.RenderStepped:Connect(function(dt)
+	dt = math.min(dt, 0.1)
+	refreshFilter()
+
+	if state.enabled and not state.horse then
+		spawnHorse()
+	end
+
+	local h = state.horse
+	if h then
+		if state.mounted and state.seatRole == "driver" then
+			local cam = Workspace.CurrentCamera
+			local moveVec = Vector3.zero
+			if cam then
+				if UserInputService:IsKeyDown(Enum.KeyCode.W) then moveVec += cam.CFrame.LookVector end
+				if UserInputService:IsKeyDown(Enum.KeyCode.S) then moveVec -= cam.CFrame.LookVector end
+				if UserInputService:IsKeyDown(Enum.KeyCode.D) then moveVec += cam.CFrame.RightVector end
+				if UserInputService:IsKeyDown(Enum.KeyCode.A) then moveVec -= cam.CFrame.RightVector end
+			end
+			moveVec = Vector3.new(moveVec.X, 0, moveVec.Z)
+			if moveVec.Magnitude > 0.01 then
+				state.moveDir = moveVec.Unit
+				state.moveStamp = os.clock()
+			end
+			h.vertInput = (state.upHeld and 1 or 0) - (state.downHeld and 1 or 0)
+		else
+			h.vertInput = 0
+		end
+		stepHorse(dt)
+	end
+end)
+
+player.CharacterAdded:Connect(function()
+	state.mounted = false
+	state.seatRole = nil
+	state.horse = nil
+	table.clear(posed)
+	task.wait(0.4)
+	if state.enabled then
+		spawnHorse()
+	end
+end)
+
+refreshColors()
+refreshUI()
+setSpeedPct(100)
+spawnHorse()
